@@ -7,6 +7,7 @@ import BottomNav from '../../components/BottomNav'
 import ProtectedMain from '../../components/tabs/ProtectedMain'
 import NotificationPermissionBanner from '../../components/NotificationPermissionBanner'
 import AppUpdateBanner from '../../components/AppUpdateBanner'
+import AppUpdatePrompt from '../../components/AppUpdatePrompt'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,6 +63,7 @@ export default async function ProtectedLayout({
 
           <BottomNav />
         </div>
+        <AppUpdatePrompt />
       </DiscoverSearchProvider>
     </AuthProvider>
   )

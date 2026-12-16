@@ -82,18 +82,17 @@ class AuthRepository @Inject constructor(
         return postWithoutSession("/otp/resend", mapOf("phone" to phone))
     }
 
+    /**
+     * Verifies the OTP. On success the server creates the session and returns it as the
+     * accessToken Set-Cookie on the same response (POST /otp/verify), which we persist.
+     */
     suspend fun verifyOtpAndCreateSession(phone: String, otp: String): AuthActionResult {
-        val verifyResult = postWithoutSession("/otp/verify", mapOf("phone" to phone, "otp" to otp))
-        if (verifyResult !is AuthActionResult.Success) {
-            return verifyResult
-        }
-
         return withContext(Dispatchers.IO) {
             try {
                 client.newCall(
                     Request.Builder()
-                        .url("${Constants.Urls.API}/auth/otp/login")
-                        .post(jsonBody(mapOf("phone" to phone)))
+                        .url("${Constants.Urls.API}/otp/verify")
+                        .post(jsonBody(mapOf("phone" to phone, "otp" to otp)))
                         .header("Content-Type", "application/json")
                         .header("Accept", "application/json")
                         .build()
@@ -110,7 +109,7 @@ class AuthRepository @Inject constructor(
                     AuthActionResult.Success
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "OTP login failed for $phone", e)
+                Log.e(TAG, "OTP verify failed for $phone", e)
                 AuthActionResult.Error("Couldn't complete login right now. Please try again.")
             }
         }

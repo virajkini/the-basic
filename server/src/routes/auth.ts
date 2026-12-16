@@ -66,51 +66,71 @@ const verifyAccessToken = (token: string): TokenPayload & { exp: number; type: s
   return decoded;
 };
 
-// POST /auth/otp/login - Login after OTP verification
+// Normalize phone number (remove spaces and leading +)
+const normalizePhone = (phone: string): string => phone.replace(/\s+/g, '').replace(/^\+/, '');
+
+/**
+ * Create a phone-auth session: find or create the user, issue an access token
+ * and set it as the httpOnly cookie on the response.
+ *
+ * SECURITY: only call this after the phone number has been proven via OTP
+ * verification (see POST /api/otp/verify). Never call it from a route that
+ * accepts a bare phone number.
+ */
+export const createPhoneSession = async (res: Response, phone: string): Promise<void> => {
+  const normalizedPhone = normalizePhone(phone);
+
+  let user = await findUserByPhone(normalizedPhone);
+  if (!user) {
+    user = await createUser(normalizedPhone);
+  }
+
+  // Fetch profile to get verified, subscribed, and gender status
+  const profile = await readProfile(user._id);
+
+  const accessToken = generateAccessToken({
+    phone: normalizedPhone,
+    email: user.email,
+    authProvider: 'phone',
+    userId: user._id,
+    verified: profile?.verified ?? false,
+    subscribed: profile?.subscribed ?? false,
+    gender: profile?.gender ?? null,
+  });
+
+  res.cookie('accessToken', accessToken, getAccessTokenCookieOptions());
+};
+
+const APP_UPDATE_REQUIRED_MESSAGE =
+  'This version of the Amgel Jodi app is outdated. Please update the app from the Play Store to log in.';
+
+/**
+ * POST /auth/otp/login - Legacy second step of phone login.
+ *
+ * The session is now created by POST /api/otp/verify itself. This endpoint no
+ * longer issues a session for a bare phone number (that allowed logging in as
+ * any user without an OTP). It only confirms an existing, valid session cookie
+ * for the same phone, so older web bundles that still call it keep working.
+ *
+ * Old Android builds (versionCode <= 8) don't keep cookies between calls, so
+ * they land in the 401 branch and show the "please update" message.
+ */
 router.post('/otp/login', async (req: Request, res: Response) => {
+  const { phone } = req.body ?? {};
+  const token = req.cookies?.accessToken;
+
+  if (!phone || typeof phone !== 'string' || !token) {
+    return res.status(401).json({ error: 'Not authenticated', message: APP_UPDATE_REQUIRED_MESSAGE });
+  }
+
   try {
-    const { phone } = req.body;
-
-    if (!phone) {
-      return res.status(400).json({ error: 'Phone number is required' });
+    const decoded = verifyAccessToken(token);
+    if (decoded.phone !== normalizePhone(phone)) {
+      return res.status(401).json({ error: 'Not authenticated', message: APP_UPDATE_REQUIRED_MESSAGE });
     }
-
-    // Normalize phone number (remove spaces, ensure format)
-    const normalizedPhone = phone.replace(/\s+/g, '').replace(/^\+/, '');
-
-    // Check if user exists, if not create new user
-    let user = await findUserByPhone(normalizedPhone);
-
-    if (!user) {
-      user = await createUser(normalizedPhone);
-    }
-
-    // Fetch profile to get verified, subscribed, and gender status
-    const profile = await readProfile(user._id);
-    const verified = profile?.verified ?? false;
-    const subscribed = profile?.subscribed ?? false;
-    const gender = profile?.gender ?? null;
-
-    // Generate our access token
-    const accessToken = generateAccessToken({
-      phone: normalizedPhone,
-      email: user.email,
-      authProvider: 'phone',
-      userId: user._id,
-      verified,
-      subscribed,
-      gender,
-    });
-
-    // Set cookie
-    res.cookie('accessToken', accessToken, getAccessTokenCookieOptions());
-
-    res.json({ authenticated: true });
-  } catch (error) {
-    res.status(500).json({
-      error: 'Failed to create session',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    });
+    return res.json({ authenticated: true });
+  } catch {
+    return res.status(401).json({ error: 'Not authenticated', message: APP_UPDATE_REQUIRED_MESSAGE });
   }
 });
 
