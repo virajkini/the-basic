@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import { readProfile, createProfile, updateProfile, updateLastActive, listProfiles, SortOption, FilterOptions } from '../services/profileManager.js';
 import { calculateAge, isDeactivatedStatus, resolveVerificationStatus } from '../models/profile.js';
 import { parseCreateProfileBody, parseProfileUpdateBody } from '../validation/profilePayload.js';
@@ -124,6 +125,9 @@ router.post(
  */
 router.get('/discover',
   authenticateToken,
+  // Large JSON payload (up to 200 profiles) - compress it (gzip/br per Accept-Encoding).
+  // Scoped to this route only; skips responses under 1 KB.
+  compression({ threshold: 1024 }),
   async (req, res) => {
     try {
       const currentUserId = req.authenticatedUserId;
