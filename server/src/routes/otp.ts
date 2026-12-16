@@ -10,6 +10,7 @@ import express, { Request, Response } from 'express';
 import { sendOtp, verifyOtp, resendOtp } from '../services/msg91Service.js';
 import { otpRateLimiter, verifyRateLimiter } from '../middleware/otpRateLimit.js';
 import { BYPASS_OTP, STAGE_OTP_CODE } from '../config/appEnv.js';
+import { createPhoneSession } from './auth.js';
 
 const router = express.Router();
 
@@ -83,7 +84,7 @@ router.post('/send', otpRateLimiter, async (req: Request, res: Response) => {
 
 /**
  * POST /api/otp/verify
- * Verify OTP code
+ * Verify OTP code and, on success, create the login session (accessToken cookie)
  */
 router.post('/verify', verifyRateLimiter, async (req: Request, res: Response) => {
   try {
@@ -146,8 +147,12 @@ router.post('/verify', verifyRateLimiter, async (req: Request, res: Response) =>
 
     console.log(`[OTP] OTP verified successfully for phone: ${phone}`);
 
+    // The phone number is now proven - create the session (sets the accessToken cookie).
+    await createPhoneSession(res, phone);
+
     res.json({
       success: true,
+      authenticated: true,
       message: 'OTP verified successfully',
       phone,
     });

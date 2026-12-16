@@ -193,7 +193,7 @@ export default function LoginSheet({ isOpen, onClose }: LoginSheetProps) {
     try {
       const formattedPhone = formatPhone(phone)
 
-      // Verify OTP with server
+      // Verify OTP with server - on success the server sets the session cookie
       const verifyResponse = await fetch(`${API_BASE}/otp/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -208,22 +208,8 @@ export default function LoginSheet({ isOpen, onClose }: LoginSheetProps) {
         return
       }
 
-      // OTP verified, now create session
-      const authResponse = await fetch(`${API_BASE}/auth/otp/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ phone: formattedPhone }),
-      })
-
-      const authData = await authResponse.json()
-
-      if (authResponse.ok) {
-        handleClose()
-        window.dispatchEvent(new Event('loginSuccess'))
-      } else {
-        setError(authData.error || 'Login failed')
-      }
+      handleClose()
+      window.dispatchEvent(new Event('loginSuccess'))
     } catch (err) {
       console.error('Verify OTP error:', err)
       setError('Failed to verify OTP. Please try again.')
