@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.amgeljodi.app",
+      "sha256_cert_fingerprints": [
+        "1A:05:59:01:80:35:03:DE:87:79:8C:1E:9D:9F:B0:4D:BD:8C:C0:E4:39:DA:11:16:B6:F0:F5:40:3C:39:B7:F0"
+      ]
+    }
+  }
+]
