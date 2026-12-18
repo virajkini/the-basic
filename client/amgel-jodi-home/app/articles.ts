@@ -28,7 +28,7 @@ export const articles: Article[] = [
     description:
       "Understand the flow of a typical GSB Vardik, from Nandhi and Phool Muddi to Kanyadaan, Saptapadi, and Ghar Bhorche, so families can plan with clarity and confidence.",
     eyebrow: "Traditions",
-    image: "https://static.amgeljodi.com/page-assets/SHI_1928.jpg",
+    image: "https://static.amgeljodi.com/page-assets/SHI_1928-1920w.webp",
     publishedAt: "2026-03-25",
     updatedAt: "2026-05-16",
     keywords: [
@@ -125,7 +125,7 @@ export const articles: Article[] = [
       "A short take on why GSB Konkani marriages still matter to Amchigelle and Amgele families balancing tradition, culture, and modern compatibility.",
     eyebrow: "Community",
     image:
-      "https://static.amgeljodi.com/page-assets/oleg-illarionov-Oy2DiS1XXGc-unsplash.jpg",
+      "https://static.amgeljodi.com/page-assets/oleg-illarionov-Oy2DiS1XXGc-unsplash-1600w.webp",
     publishedAt: "2026-03-25",
     updatedAt: "2026-03-25",
     keywords: [
@@ -148,7 +148,7 @@ export const articles: Article[] = [
     description:
       "A clear, reassuring article on why it is better to begin looking for the right partner early, without panic or family pressure.",
     eyebrow: "Guidance",
-    image: "https://static.amgeljodi.com/page-assets/1-11-.jpg",
+    image: "https://static.amgeljodi.com/page-assets/1-11--1600w.webp",
     publishedAt: "2026-03-25",
     updatedAt: "2026-04-03",
     keywords: [
@@ -175,7 +175,7 @@ export const articles: Article[] = [
       "A grounded look at how married life can stay joyful through routines, festivals, travel, and family moments in places like Kumta and Honnavara.",
     eyebrow: "Lifestyle",
     image:
-      "https://static.amgeljodi.com/page-assets/melanie-rosillo-galvan-33o_WKC_c1A-unsplash.jpg",
+      "https://static.amgeljodi.com/page-assets/melanie-rosillo-galvan-33o_WKC_c1A-unsplash-1600w.webp",
     publishedAt: "2026-03-25",
     updatedAt: "2026-03-25",
     keywords: [
@@ -197,7 +197,7 @@ export const articles: Article[] = [
       "How festivals like Ganesh Chaturthi, Shigmo, and Gokulashtami help GSB Konkani couples build connection, family rhythm, and shared memories.",
     eyebrow: "Festivals",
     image:
-      "https://static.amgeljodi.com/page-assets/nandu-menon-hGHldbCgYDA-unsplash.jpg",
+      "https://static.amgeljodi.com/page-assets/nandu-menon-hGHldbCgYDA-unsplash-1600w.webp",
     publishedAt: "2026-03-25",
     updatedAt: "2026-05-31",
     keywords: [
@@ -314,7 +314,7 @@ export const articles: Article[] = [
     description:
       "A short reflection on why the GSB community remains connected across family networks, festivals, temples, and migration.",
     eyebrow: "Identity",
-    image: "https://static.amgeljodi.com/page-assets/SHI_0989.jpg",
+    image: "https://static.amgeljodi.com/page-assets/SHI_0989-1600w.webp",
     publishedAt: "2026-03-25",
     updatedAt: "2026-03-25",
     keywords: [
