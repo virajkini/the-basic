@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { authenticateToken } from '../middleware/auth.js';
+import { requireVerified } from '../middleware/requireVerified.js';
 import { readProfile } from '../services/profileManager.js';
 import {
   MAX_PROFILE_PDFS,
@@ -35,7 +36,7 @@ function loadBrandingLogo(): Buffer | undefined {
  */
 router.get('/', authenticateToken, async (req, res) => {
   try {
-    const userId = req.authenticatedUserId;
+    const userId = req.user?.userId;
     if (!userId) {
       return res.status(401).json({ error: 'User ID not found in token' });
     }
@@ -64,13 +65,13 @@ router.get('/', authenticateToken, async (req, res) => {
  * Body: { familyDetails?: string }
  *
  * Errors:
- *  - 403 not_verified  — only verified users may generate
+ *  - 403 UNVERIFIED  — only verified users may generate (requireVerified)
  *  - 404 profile_missing
  *  - 409 limit_reached — already at MAX_PROFILE_PDFS PDFs
  */
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, requireVerified, async (req, res) => {
   try {
-    const userId = req.authenticatedUserId;
+    const userId = req.user?.userId;
     if (!userId) {
       return res.status(401).json({ error: 'User ID not found in token' });
     }
@@ -88,9 +89,6 @@ router.post('/', authenticateToken, async (req, res) => {
     if (!profile) {
       return res.status(404).json({ error: 'profile_missing' });
     }
-    if (profile.verified !== true) {
-      return res.status(403).json({ error: 'not_verified' });
-    }
 
     const existing = await countProfilePdfs(userId);
     if (existing >= MAX_PROFILE_PDFS) {
@@ -103,7 +101,7 @@ router.post('/', authenticateToken, async (req, res) => {
 
     const photos = await fetchProfilePhotoBuffers(userId, profile.primaryPhotoKey, 5);
     const logoBuffer = loadBrandingLogo();
-    const contactPhone = req.authenticatedUserPhone ?? '';
+    const contactPhone = req.user?.phone ?? '';
 
     const pdfBuffer = await renderProfilePdf({
       profile,
@@ -133,7 +131,7 @@ router.post('/', authenticateToken, async (req, res) => {
  */
 router.delete('/:key', authenticateToken, async (req, res) => {
   try {
-    const userId = req.authenticatedUserId;
+    const userId = req.user?.userId;
     if (!userId) {
       return res.status(401).json({ error: 'User ID not found in token' });
     }

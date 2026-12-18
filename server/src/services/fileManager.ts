@@ -1,6 +1,8 @@
 import { S3Client, PutObjectCommand, ListObjectsV2Command, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getSignedUrl as getCloudFrontSignedUrl } from '@aws-sdk/cloudfront-signer';
+import { IS_STAGE } from '../config/appEnv.js';
+import { assertStageSafeKey, assertStageSafeUser } from '../config/stageS3Guard.js';
 
 const BUCKET_NAME = process.env.S3_BUCKET_NAME || 'amgel-jodi-s3';
 const CLOUDFRONT_DOMAIN = process.env.CLOUDFRONT_DOMAIN || 'static.amgeljodi.com';
@@ -80,6 +82,10 @@ function validatePageAssetFilename(filename: string): void {
 export async function generatePageAssetPresignedUrls(
   filenames: string[]
 ): Promise<Array<{ url: string; key: string; cdnUrl: string }>> {
+  if (IS_STAGE) {
+    // Page assets live outside user folders in the shared bucket; never write them from stage.
+    throw new Error('[stage-guard] Page asset uploads are disabled on stage');
+  }
   if (filenames.length === 0) {
     throw new Error('At least one filename is required');
   }
@@ -203,6 +209,7 @@ export async function generateMultiplePresignedUrls(
   existingCount?: number
 ): Promise<Array<{ url: string; key: string }>> {
   try {
+    assertStageSafeUser(userId, 'upload');
     // Use provided count (from profile.photoKeys.length) or fall back to S3 list
     const currentCount = existingCount !== undefined ? existingCount : await getFileCount(userId);
 
@@ -470,6 +477,7 @@ export async function deleteFile(key: string, userId: string): Promise<void> {
 
     const derived = profileOriginalDerivedKeys(key, userId);
     const keysToDelete = [key, ...derived];
+    keysToDelete.forEach((k) => assertStageSafeKey(k, 'delete'));
 
     await Promise.all(
       keysToDelete.map((k) =>
@@ -495,6 +503,7 @@ export async function deleteFile(key: string, userId: string): Promise<void> {
  */
 export async function deleteAllUserFiles(userId: string): Promise<number> {
   try {
+    assertStageSafeUser(userId, 'delete-all');
     const folders: Array<'original' | 'compressed' | 'blurred'> = ['original', 'compressed', 'blurred'];
     let totalDeleted = 0;
 

@@ -44,127 +44,110 @@ export async function getOrCreateQuota(userId: string): Promise<ConnectionQuota>
   return result!;
 }
 
+/** Quota status as the app sees it. A stale dailyResetDate means a new day: 0 used today. */
+function toQuotaStatus(quota: ConnectionQuota, today: string): QuotaStatus {
+  const dailyCount = quota.dailyResetDate === today ? quota.dailyCount : 0;
+  const dailyLimit = quota.dailyLimit;
+  const dailyRemaining = dailyLimit === null ? -1 : Math.max(0, dailyLimit - dailyCount); // -1 = unlimited
+  return {
+    dailyRemaining,
+    dailyLimit,
+    totalRemaining: Math.max(0, quota.totalAvailable - quota.totalUsed),
+    totalAvailable: quota.totalAvailable,
+  };
+}
+
 /**
  * Get the current quota status for a user
- * Handles daily reset logic
  */
 export async function getQuotaStatus(userId: string): Promise<QuotaStatus> {
   const quota = await getOrCreateQuota(userId);
-  const today = getTodayDate();
-
-  // Check if we need to reset daily count
-  let dailyCount = quota.dailyCount;
-  if (quota.dailyResetDate !== today) {
-    // New day - daily count should be 0
-    dailyCount = 0;
-  }
-
-  const dailyLimit = quota.dailyLimit;
-  const dailyRemaining = dailyLimit === null ? Infinity : Math.max(0, dailyLimit - dailyCount);
-  const totalRemaining = Math.max(0, quota.totalAvailable - quota.totalUsed);
-
-  return {
-    dailyRemaining: dailyRemaining === Infinity ? -1 : dailyRemaining, // -1 indicates unlimited
-    dailyLimit,
-    totalRemaining,
-    totalAvailable: quota.totalAvailable,
-  };
+  return toQuotaStatus(quota, getTodayDate());
 }
 
-/**
- * Check if user can send a connection request
- * Returns { allowed: true } or { allowed: false, reason: string }
- */
-export async function canSendRequest(userId: string): Promise<{
-  allowed: boolean;
-  reason?: 'DAILY_LIMIT_EXCEEDED' | 'NO_CREDITS';
-  quota: QuotaStatus;
-}> {
-  const quota = await getOrCreateQuota(userId);
-  const today = getTodayDate();
-
-  // Check if we need to reset daily count
-  let dailyCount = quota.dailyCount;
-  if (quota.dailyResetDate !== today) {
-    dailyCount = 0;
-  }
-
-  const dailyLimit = quota.dailyLimit;
-  const dailyRemaining = dailyLimit === null ? Infinity : Math.max(0, dailyLimit - dailyCount);
-  const totalRemaining = Math.max(0, quota.totalAvailable - quota.totalUsed);
-
-  const quotaStatus: QuotaStatus = {
-    dailyRemaining: dailyRemaining === Infinity ? -1 : dailyRemaining,
-    dailyLimit,
-    totalRemaining,
-    totalAvailable: quota.totalAvailable,
-  };
-
-  // Check total credits first
-  if (totalRemaining <= 0) {
-    return { allowed: false, reason: 'NO_CREDITS', quota: quotaStatus };
-  }
-
-  // Check daily limit (null means no limit)
-  if (dailyLimit !== null && dailyCount >= dailyLimit) {
-    return { allowed: false, reason: 'DAILY_LIMIT_EXCEEDED', quota: quotaStatus };
-  }
-
-  return { allowed: true, quota: quotaStatus };
-}
+export type ReserveResult =
+  | { allowed: true; quota: QuotaStatus }
+  | { allowed: false; reason: 'DAILY_LIMIT_EXCEEDED' | 'NO_CREDITS'; quota: QuotaStatus };
 
 /**
- * Consume one credit (increment dailyCount and totalUsed)
- * Should be called AFTER successfully sending a request
- * Returns updated quota status
+ * Reserve one credit for a connection request, atomically.
+ *
+ * The limits are checked in the update's filter, so the check and the increment are a
+ * single document operation: parallel requests are applied one after another and only
+ * as many as the quota allows succeed. Call refundCredit() if the request then fails.
  */
-export async function consumeCredit(userId: string): Promise<QuotaStatus> {
+export async function reserveCredit(userId: string): Promise<ReserveResult> {
+  await getOrCreateQuota(userId);
   const db = await getDatabase();
   const collection = db.collection<ConnectionQuota>(COLLECTION_NAME);
   const today = getTodayDate();
 
-  // First, get current quota to check if we need to reset daily count
-  const currentQuota = await getOrCreateQuota(userId);
-  const needsReset = currentQuota.dailyResetDate !== today;
-
-  let result: ConnectionQuota;
-
-  if (needsReset) {
-    // Reset daily count and set to 1
-    result = (await collection.findOneAndUpdate(
-      { _id: userId },
+  const reserved = await collection.findOneAndUpdate(
+    {
+      _id: userId,
+      $expr: {
+        $and: [
+          { $lt: ['$totalUsed', '$totalAvailable'] },
+          {
+            $or: [
+              { $eq: ['$dailyLimit', null] },
+              { $ne: ['$dailyResetDate', today] }, // new day: count restarts
+              { $lt: ['$dailyCount', '$dailyLimit'] },
+            ],
+          },
+        ],
+      },
+    },
+    [
       {
         $set: {
-          dailyCount: 1,
+          dailyCount: {
+            $cond: [{ $eq: ['$dailyResetDate', today] }, { $add: ['$dailyCount', 1] }, 1],
+          },
           dailyResetDate: today,
-          updatedAt: new Date(),
+          totalUsed: { $add: ['$totalUsed', 1] },
+          updatedAt: '$$NOW',
         },
-        $inc: { totalUsed: 1 },
       },
-      { returnDocument: 'after' }
-    ))!;
-  } else {
-    // Just increment
-    result = (await collection.findOneAndUpdate(
-      { _id: userId },
-      {
-        $inc: { dailyCount: 1, totalUsed: 1 },
-        $set: { updatedAt: new Date() },
-      },
-      { returnDocument: 'after' }
-    ))!;
+    ],
+    { returnDocument: 'after' }
+  );
+
+  if (reserved) {
+    return { allowed: true, quota: toQuotaStatus(reserved, today) };
   }
 
-  const dailyLimit = result.dailyLimit;
-  const dailyRemaining = dailyLimit === null ? Infinity : Math.max(0, dailyLimit - result.dailyCount);
-  const totalRemaining = Math.max(0, result.totalAvailable - result.totalUsed);
+  // Not reserved: read once to say why
+  const quota = await getOrCreateQuota(userId);
+  const status = toQuotaStatus(quota, today);
+  const reason = status.totalRemaining <= 0 ? 'NO_CREDITS' : 'DAILY_LIMIT_EXCEEDED';
+  return { allowed: false, reason, quota: status };
+}
 
-  return {
-    dailyRemaining: dailyRemaining === Infinity ? -1 : dailyRemaining,
-    dailyLimit,
-    totalRemaining,
-    totalAvailable: result.totalAvailable,
-  };
+/**
+ * Give back a credit taken by reserveCredit() when the request could not be sent.
+ * The daily count is only reduced if it is still the same day.
+ */
+export async function refundCredit(userId: string): Promise<void> {
+  const db = await getDatabase();
+  const collection = db.collection<ConnectionQuota>(COLLECTION_NAME);
+  const today = getTodayDate();
+
+  await collection.updateOne({ _id: userId, totalUsed: { $gt: 0 } }, [
+    {
+      $set: {
+        totalUsed: { $subtract: ['$totalUsed', 1] },
+        dailyCount: {
+          $cond: [
+            { $and: [{ $eq: ['$dailyResetDate', today] }, { $gt: ['$dailyCount', 0] }] },
+            { $subtract: ['$dailyCount', 1] },
+            '$dailyCount',
+          ],
+        },
+        updatedAt: '$$NOW',
+      },
+    },
+  ]);
 }
 
 /**

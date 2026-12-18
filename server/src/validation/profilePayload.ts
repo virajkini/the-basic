@@ -101,6 +101,24 @@ export function parseFavoriteUserIdsInput(
 type CreateFail = { ok: false; status: number; error: string };
 type CreateOk = { ok: true; data: Omit<Profile, '_id' | 'createdAt' | 'updatedAt'> };
 
+export const MIN_PROFILE_AGE = 18;
+export const MAX_PROFILE_AGE = 100;
+
+/** A real date of birth for a member: parsable, and age between 18 and 100 (same limits as the app). */
+function checkDob(dob: string): { ok: true; age: number } | { ok: false; error: string } {
+  if (isNaN(new Date(dob).getTime())) {
+    return { ok: false, error: 'Invalid date of birth format' };
+  }
+  const age = calculateAge(dob);
+  if (age < MIN_PROFILE_AGE) {
+    return { ok: false, error: `Must be at least ${MIN_PROFILE_AGE} years old` };
+  }
+  if (age > MAX_PROFILE_AGE) {
+    return { ok: false, error: 'Please enter a valid date of birth' };
+  }
+  return { ok: true, age };
+}
+
 export function parseCreateProfileBody(body: unknown): CreateFail | CreateOk {
   if (!body || typeof body !== 'object') {
     return { ok: false, status: 400, error: 'Invalid request body' };
@@ -152,15 +170,11 @@ export function parseCreateProfileBody(body: unknown): CreateFail | CreateOk {
     return { ok: false, status: 400, error: 'Date of birth (dob) is required' };
   }
 
-  const dobDate = new Date(dob);
-  if (isNaN(dobDate.getTime())) {
-    return { ok: false, status: 400, error: 'Invalid date of birth format' };
+  const dobCheck = checkDob(dob);
+  if (!dobCheck.ok) {
+    return { ok: false, status: 400, error: dobCheck.error };
   }
-
-  const age = calculateAge(dob);
-  if (age < 18) {
-    return { ok: false, status: 400, error: 'Must be at least 18 years old' };
-  }
+  const age = dobCheck.age;
 
   if (!nativePlace || typeof nativePlace !== 'string' || nativePlace.trim().length === 0) {
     return { ok: false, status: 400, error: 'Native place is required' };
@@ -336,12 +350,12 @@ export function parseProfileUpdateBody(
     if (typeof dob !== 'string' || dob.trim().length === 0) {
       return { ok: false, status: 400, error: 'Invalid date of birth' };
     }
-    const dobDate = new Date(dob);
-    if (isNaN(dobDate.getTime())) {
-      return { ok: false, status: 400, error: 'Invalid date of birth format' };
+    const dobCheck = checkDob(dob);
+    if (!dobCheck.ok) {
+      return { ok: false, status: 400, error: dobCheck.error };
     }
     updateData.dob = dob.trim();
-    updateData.age = calculateAge(dob);
+    updateData.age = dobCheck.age;
   }
 
   if (nativePlace !== undefined) {

@@ -19,7 +19,7 @@ router.get('/presign',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
@@ -112,7 +112,7 @@ router.get('/',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
@@ -145,8 +145,8 @@ router.get('/:userId',
   authenticateToken,
   async (req, res) => {
     try {
-      const viewerUserId = req.authenticatedUserId;
-      const viewerIsVerified = req.authenticatedUserVerified ?? false;
+      const viewerUserId = req.user?.userId;
+      const viewerIsVerified = req.user?.verified ?? false;
       const targetUserId = req.params.userId;
 
       if (!viewerUserId) {
@@ -196,7 +196,7 @@ router.delete('/:key',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
       }

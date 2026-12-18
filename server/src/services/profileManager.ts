@@ -1,6 +1,11 @@
 import { getDatabase } from '../db/mongodb.js';
 import { Profile } from '../models/profile.js';
 
+/** Escape regex special characters so user input is matched literally. */
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Mask a string to show only first 2 characters followed by XXX
  * @param value - The string to mask
@@ -214,9 +219,10 @@ export async function listProfiles(
     }
   }
 
-  // Apply name filter (case-insensitive partial match on firstName)
+  // Apply name filter (case-insensitive partial match on firstName). The input is escaped
+  // so it is matched as plain text, never as a regex pattern (no injection / ReDoS).
   if (filters?.name) {
-    filter.firstName = { $regex: filters.name, $options: 'i' };
+    filter.firstName = { $regex: escapeRegex(filters.name), $options: 'i' };
   }
 
   // Determine sort order

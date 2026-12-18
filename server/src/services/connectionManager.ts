@@ -1,22 +1,58 @@
 import { ObjectId } from 'mongodb';
 import { getDatabase } from '../db/mongodb.js';
 import { Connection, ConnectionStatus } from '../models/connection.js';
+import type { Profile } from '../models/profile.js';
 
 const COLLECTION_NAME = 'connections';
+
+/** A rule about the other member failed: they are not available, or are the same gender. */
+export class ConnectionNotAllowedError extends Error {
+  constructor(
+    public readonly code: 'USER_NOT_AVAILABLE' | 'SAME_GENDER',
+    message: string
+  ) {
+    super(message);
+    this.name = 'ConnectionNotAllowedError';
+  }
+}
+
+/**
+ * The other member must be verified. Unverified covers pending users and switched-off
+ * ones (not_gsb / got_married / invalid all set verified=false). The caller's own
+ * verification is enforced by middleware/requireVerified.ts.
+ */
+async function readAvailableMember(userId: string, message: string): Promise<Pick<Profile, 'gender'>> {
+  const db = await getDatabase();
+  const profile = await db.collection<Profile>('profiles').findOne(
+    { _id: userId as any },
+    { projection: { verified: 1, gender: 1 } }
+  );
+  if (!profile?.verified) {
+    throw new ConnectionNotAllowedError('USER_NOT_AVAILABLE', message);
+  }
+  return profile;
+}
 
 /**
  * Send a connection request from one user to another
  * @param fromUserId - User sending the request
  * @param toUserId - User receiving the request
+ * @param fromGender - Sender's gender (requests go to the opposite gender only)
  * @returns Created connection object
  */
 export async function sendRequest(
   fromUserId: string,
-  toUserId: string
+  toUserId: string,
+  fromGender: 'M' | 'F' | null
 ): Promise<Connection> {
   // Validate: cannot send request to self
   if (fromUserId === toUserId) {
     throw new Error('Cannot send connection request to yourself');
+  }
+
+  const target = await readAvailableMember(toUserId, 'This profile is not available for connection requests.');
+  if (!fromGender || target.gender === fromGender) {
+    throw new ConnectionNotAllowedError('SAME_GENDER', 'Connection requests can only be sent to the opposite gender.');
   }
 
   const db = await getDatabase();
@@ -104,6 +140,9 @@ export async function acceptRequest(
   if (connection.status !== ConnectionStatus.PENDING) {
     throw new Error(`Cannot accept a ${connection.status.toLowerCase()} connection`);
   }
+
+  // The sender may have been switched off since sending
+  await readAvailableMember(connection.fromUserId, 'This member is no longer available.');
 
   const now = new Date();
   await collection.updateOne(

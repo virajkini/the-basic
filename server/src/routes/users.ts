@@ -1,5 +1,5 @@
 import express from 'express';
-import { createUser, findUserByPhone, findUserById } from '../services/userManager.js';
+import { findUserByPhone, findUserById } from '../services/userManager.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { verifyUserOwnership, verifyUserIdMatch, verifyPhoneMatch } from '../middleware/verifyOwnership.js';
 import { deleteAllUserConnections } from '../services/connectionManager.js';
@@ -8,50 +8,6 @@ import { deleteAllUserNotifications } from '../services/notificationManager.js';
 import { deleteAllUserFiles } from '../services/fileManager.js';
 
 const router = express.Router();
-
-/**
- * POST /api/users
- * Create a new user
- */
-router.post('/', async (req, res) => {
-  try {
-    const { phone } = req.body;
-    
-    if (!phone) {
-      return res.status(400).json({ error: 'Phone number is required' });
-    }
-    
-    // Validate phone format (basic validation)
-    if (typeof phone !== 'string' || phone.trim().length === 0) {
-      return res.status(400).json({ error: 'Invalid phone number format' });
-    }
-    
-    const user = await createUser(phone.trim());
-    
-    res.status(201).json({
-      success: true,
-      user: {
-        _id: user._id,
-        phone: user.phone,
-        createdAt: user.createdAt
-      }
-    });
-  } catch (error) {
-    console.error('Error creating user:', error);
-    
-    if (error instanceof Error && error.message === 'Phone number already exists') {
-      return res.status(409).json({ 
-        error: 'Phone number already exists',
-        message: error.message
-      });
-    }
-    
-    res.status(500).json({ 
-      error: 'Failed to create user',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    });
-  }
-});
 
 /**
  * GET /api/users/phone/:phone
