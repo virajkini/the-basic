@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { useBackToClose } from '../hooks/useBackToClose'
 
 export interface FilterOptions {
   ageMin?: number
@@ -24,6 +25,7 @@ export default function FilterSheet({ isOpen, onClose, currentFilters, locationO
   const [ageMinInput, setAgeMinInput] = useState<string>('')
   const [ageMaxInput, setAgeMaxInput] = useState<string>('')
   const [locationSearch, setLocationSearch] = useState('')
+  useBackToClose(isOpen, onClose)
 
   const handleInputFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     setTimeout(() => {

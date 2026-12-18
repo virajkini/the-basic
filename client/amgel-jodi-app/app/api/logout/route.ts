@@ -24,21 +24,27 @@ export async function POST() {
         Cookie: cookieHeader,
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
     })
   } catch (error) {
     console.error('Logout failed:', error)
   }
 
   if (userId) {
-    const ua = (await headers()).get('user-agent')
-    const client_surface = getClientSurfaceFromUserAgent(ua)
-    const posthog = getPostHogClient()
-    posthog.capture({
-      distinctId: userId,
-      event: 'user_logged_out',
-      properties: { client_surface },
-    })
-    await posthog.shutdown()
+    // Analytics must never block or break logout: bounded wait, and any failure is ignored
+    try {
+      const ua = (await headers()).get('user-agent')
+      const client_surface = getClientSurfaceFromUserAgent(ua)
+      const posthog = getPostHogClient()
+      posthog.capture({
+        distinctId: userId,
+        event: 'user_logged_out',
+        properties: { client_surface },
+      })
+      await posthog.shutdown(2000) // rejects on timeout
+    } catch (error) {
+      console.warn('Logout analytics skipped:', error instanceof Error ? error.message : error)
+    }
   }
 
   // Create response with redirect

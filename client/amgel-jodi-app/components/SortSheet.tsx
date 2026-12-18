@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { useBackToClose } from '../hooks/useBackToClose'
 
 export type SortOption =
   | 'relevant'
@@ -32,6 +33,7 @@ const sortOptions: { value: SortOption; label: string }[] = [
 
 export default function SortSheet({ isOpen, onClose, currentSort, onSortChange }: SortSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null)
+  useBackToClose(isOpen, onClose)
 
   // Close on escape key
   useEffect(() => {

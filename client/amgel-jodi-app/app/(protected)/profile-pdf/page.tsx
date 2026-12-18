@@ -279,7 +279,7 @@ export default function ProfilePdfPage() {
         const body = await res.json().catch(() => ({}))
         if (res.status === 409) throw new Error(body?.message || 'Maximum PDFs saved. Delete one to make a new one.')
         if (res.status === 403) throw new Error('Verification needed before creating a bio-data file.')
-        throw new Error(body?.error || body?.message || `Could not create file (${res.status})`)
+        throw new Error(body?.message || body?.error || `Could not create file (${res.status})`)
       }
       const data: { item: ProfilePdfItem } = await res.json()
       setItems(prev => [data.item, ...prev])
