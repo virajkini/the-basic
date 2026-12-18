@@ -11,7 +11,7 @@ const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.amgelj
 const PAGE_ASSETS_CDN =
   process.env.NEXT_PUBLIC_PAGE_ASSETS_CDN_BASE ?? 'https://static.amgeljodi.com/page-assets'
 
-const COMMUNITY_SECTION_IMAGE = `${PAGE_ASSETS_CDN}/SHI_0137.jpg`
+const COMMUNITY_SECTION_IMAGE = `${PAGE_ASSETS_CDN}/SHI_0137-600w.webp`
 
 const faqJsonLd = {
   '@context': 'https://schema.org',
@@ -173,7 +173,7 @@ export default function Home() {
         {/* Background image */}
         <div
           className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${PAGE_ASSETS_CDN}/SHI_1928.jpg)` }}
+          style={{ backgroundImage: `url(${PAGE_ASSETS_CDN}/SHI_1928-1920w.webp)` }}
         />
 
         {/* Deep plum overlay — darker at edges, breathing room in the middle */}
