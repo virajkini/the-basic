@@ -6,7 +6,7 @@ import { Request, Response, NextFunction } from 'express';
  */
 export const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
   const adminUserId = process.env.ADMIN;
-  const authenticatedUserId = req.authenticatedUserId;
+  const authenticatedUserId = req.user?.userId;
 
   if (!adminUserId) {
     console.error('ADMIN environment variable is not set');

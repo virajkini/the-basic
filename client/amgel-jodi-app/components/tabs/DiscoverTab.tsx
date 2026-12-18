@@ -18,8 +18,6 @@ import SortSheet, { SortOption } from '../SortSheet'
 import { FilterOptions } from '../FilterSheet'
 import DiscoverFilterButton from '../DiscoverFilterButton'
 import RequestCallbackSection from '../RequestCallbackSection'
-import RateAppBottomSheet from '../RateAppBottomSheet'
-import { useRateAppPrompt } from '../../hooks/useRateAppPrompt'
 import { isDeactivatedStatus, type VerificationStatus } from '../../lib/verificationStatus'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api'
@@ -95,7 +93,6 @@ export default function DiscoverTab({
   const [ownProfileImages, setOwnProfileImages] = useState<string[]>([])
   const [showOwnProfilePreview, setShowOwnProfilePreview] = useState(false)
   const hasFetched = useRef(false)
-  const rateAppPrompt = useRateAppPrompt(profile?.createdAt)
 
   // Sort, Filter, and Layout state
   const [sortBy, setSortBy] = useState<SortOption>('relevant')
@@ -608,7 +605,7 @@ export default function DiscoverTab({
             </div>
           ) : isMobile ? (
             <VirtualizedGrid
-              profiles={discoverProfiles}
+              profiles={visibleProfiles}
               layout={layout}
               favoriteUserIds={favoriteUserIds}
               favoriteSavingId={favoriteSavingId}
@@ -670,19 +667,6 @@ export default function DiscoverTab({
             posthog.capture('discover_sort_changed', { sort_by: newSort, previous_sort: sortBy })
             setSortBy(newSort)
             try { localStorage.setItem(SORT_PREFERENCE_KEY, newSort) } catch {}
-          }}
-        />
-
-        {/* Rate App Bottom Sheet */}
-        <RateAppBottomSheet
-          isOpen={rateAppPrompt.isOpen}
-          onDismiss={() => {
-            posthog.capture('rate_app_prompt_dismissed')
-            rateAppPrompt.dismiss()
-          }}
-          onRate={() => {
-            posthog.capture('rate_app_prompt_accepted')
-            rateAppPrompt.markRated()
           }}
         />
 
@@ -894,7 +878,6 @@ const ProfileCard = memo(function ProfileCard({
                 <div
                   ref={carouselRef}
                   onScroll={handleScroll}
-                  onClick={(e) => e.stopPropagation()}
                   className="absolute inset-0 flex overflow-x-auto snap-x snap-mandatory scrollbar-hide"
                   style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                 >

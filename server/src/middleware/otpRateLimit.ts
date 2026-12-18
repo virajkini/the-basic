@@ -1,6 +1,9 @@
 /**
  * OTP Rate Limiting Middleware
- * Prevents abuse by limiting OTP requests based on IP + phone combination
+ *
+ * Limits are keyed on the phone number only. They used to be keyed on IP + phone with the IP
+ * read from X-Forwarded-For, which the client controls: a new fake IP per request reset the
+ * count, allowing unlimited SMS to one number and unlimited OTP guesses.
  */
 
 import { Request, Response, NextFunction } from 'express';
@@ -27,28 +30,11 @@ setInterval(() => {
   });
 }, 60 * 60 * 1000); // 1 hour
 
-/**
- * Get client IP address
- */
-const getClientIp = (req: Request): string => {
-  // Check various headers for real IP (useful behind proxies/load balancers)
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded) {
-    const ips = (typeof forwarded === 'string' ? forwarded : forwarded[0]).split(',');
-    return ips[0].trim();
-  }
-
-  const realIp = req.headers['x-real-ip'];
-  if (realIp) {
-    return typeof realIp === 'string' ? realIp : realIp[0];
-  }
-
-  return req.ip || req.socket.remoteAddress || 'unknown';
-};
+/** Wrong OTP guesses allowed per OTP; the next request must ask for a new OTP (routes/otp.ts). */
+export const MAX_WRONG_OTP_ATTEMPTS = 5;
 
 /**
- * Custom rate limit handler for OTP
- * Uses IP + phone number as the key
+ * Send / resend limit: 5 OTPs per phone number per 15 minutes, whatever the caller's IP.
  */
 export const otpRateLimiter = (req: Request, res: Response, next: NextFunction) => {
   const phone = req.body.phone;
@@ -59,8 +45,7 @@ export const otpRateLimiter = (req: Request, res: Response, next: NextFunction) 
     });
   }
 
-  const ip = getClientIp(req);
-  const key = `${ip}:${phone}`;
+  const key = `send:${String(phone)}`;
   const now = Date.now();
 
   // Rate limit configuration
@@ -105,22 +90,17 @@ export const otpRateLimiter = (req: Request, res: Response, next: NextFunction) 
 };
 
 /**
- * General rate limiter for verify endpoint
- * Prevents brute force OTP guessing
+ * Verify limit: 10 attempts per phone number per 15 minutes, whatever the caller's IP.
+ * On top of this, an OTP is cancelled after MAX_WRONG_OTP_ATTEMPTS wrong guesses.
  */
 export const verifyRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // 10 attempts per window per IP
+  max: 10, // 10 attempts per window per phone number
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: 'Too many verification attempts',
     message: 'Please wait before trying again',
   },
-  // Use IP + phone for the key
-  keyGenerator: (req: Request) => {
-    const phone = req.body.phone || '';
-    const ip = getClientIp(req);
-    return `${ip}:${phone}`;
-  },
+  keyGenerator: (req: Request) => `verify:${String(req.body?.phone || '')}`,
 });

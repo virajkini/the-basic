@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.js';
+import { requireVerified } from '../middleware/requireVerified.js';
 import { getOrCreateKundaliMatch, MissingBirthDataError } from '../services/kundaliMatchManager.js';
 
 const router = Router();
@@ -14,17 +15,9 @@ const router = Router();
  *  - Caller must be authenticated (JWT cookie — enforced globally in index.ts)
  *  - Caller must be a verified user
  */
-router.get('/:targetUserId', authenticateToken, async (req, res) => {
+router.get('/:targetUserId', authenticateToken, requireVerified, async (req, res) => {
   try {
-    const { authenticatedUserId, authenticatedUserVerified } = req as any;
-
-    if (!authenticatedUserVerified) {
-      return res.status(403).json({
-        success: false,
-        error: 'UNVERIFIED',
-        message: 'Kundali compatibility is available for verified profiles only.',
-      });
-    }
+    const authenticatedUserId = req.user!.userId;
 
     const { targetUserId } = req.params;
 

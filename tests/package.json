@@ -1,0 +1,29 @@
+{
+  "name": "amgel-jodi-tests",
+  "private": true,
+  "type": "module",
+  "description": "Stage-only test suite: Playwright web flows, security API checks, Android UX review.",
+  "scripts": {
+    "seed": "tsx setup/seed-stage.ts",
+    "seed:values": "tsx setup/collect-prod-values.ts",
+    "stack": "bash setup/start-stack.sh",
+    "test:security": "playwright test --project=security",
+    "test:web": "playwright test --project=web-mobile-chrome --project=web-desktop-chrome --project=web-mobile-safari",
+    "test:all": "playwright test",
+    "report": "tsx report/build-report.ts",
+    "typecheck": "tsc --noEmit",
+    "all": "tsx run.ts"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "^3.490.0",
+    "@playwright/test": "^1.49.0",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/node": "^20.10.5",
+    "dotenv": "^16.3.1",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^7.0.0",
+    "sharp": "^0.33.5",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
+  }
+}

@@ -200,7 +200,15 @@ function ProfileDetailView({
 }: ProfileDetailViewProps) {
   const router = useRouter()
   const { user } = useAuth()
-  const { profile, loading, error, isConnected } = useProfileData(profileId)
+  const { profile, loading, error, isConnected, fresh, reload } = useProfileData(profileId)
+  // Connection-dependent parts (action bar, contact card) wait for the server copy
+  const connected = fresh && isConnected
+  const showConnectionBar = !isOwnProfile && fresh && !isConnected
+  const connectionPending = !isOwnProfile && !fresh && !error
+  // Accepting here unlocks last name and phone: fetch the profile again so they show at once
+  const handleConnectionChange = useCallback((status: string | null) => {
+    if (status === 'ACCEPTED') reload()
+  }, [reload])
   const [isMobile, setIsMobile] = useState(true)
   const [isVisible, setIsVisible] = useState(false)
   const [showKundali, setShowKundali] = useState(false)
@@ -214,13 +222,13 @@ function ProfileDetailView({
   const kundaliClosingViaUIRef = useRef(false)
 
   useEffect(() => {
-    if (!contactViewedRef.current && isConnected && !isOwnProfile && profile?.phone) {
+    if (!contactViewedRef.current && connected && !isOwnProfile && profile?.phone) {
       contactViewedRef.current = true
       posthog.capture('contact_details_viewed', {
         target_user_id: profileId,
       })
     }
-  }, [isConnected, isOwnProfile, profile?.phone, profileId])
+  }, [connected, isOwnProfile, profile?.phone, profileId])
 
   useEffect(() => {
     setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
@@ -406,7 +414,7 @@ function ProfileDetailView({
               </div>
             ) : profile ? (
               <div
-                className={`px-5 space-y-5 ${!isOwnProfile && !isConnected ? 'pb-32' : 'pb-5'}`}
+                className={`px-5 space-y-5 ${!isOwnProfile && !connected ? 'pb-32' : 'pb-5'}`}
               >
                 {/* Quick Info Pills */}
                 <div className="flex flex-wrap gap-2">
@@ -453,7 +461,7 @@ function ProfileDetailView({
                 </div>
 
                 {/* Contact Details - Only shown when connected */}
-                {isConnected && !isOwnProfile && profile.phone && (
+                {connected && !isOwnProfile && profile.phone && (
                   <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-2xl overflow-hidden">
                     <div className="px-5 py-4 bg-gradient-to-r from-green-100 to-emerald-100 border-b border-green-200">
                       <div className="flex items-center gap-3">
@@ -657,9 +665,16 @@ function ProfileDetailView({
         </div>
 
         {/* Fixed Bottom Action — hidden once mutually connected (contact card is shown above) */}
-        {!isOwnProfile && !isConnected && (
+        {connectionPending && (
           <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-myColor-100 safe-area-pb z-10">
-            <ConnectionButton targetUserId={profileId} />
+            <div className="px-5 py-4">
+              <div className="h-12 bg-gray-100 rounded-xl animate-pulse" />
+            </div>
+          </div>
+        )}
+        {showConnectionBar && (
+          <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-myColor-100 safe-area-pb z-10">
+            <ConnectionButton targetUserId={profileId} onStatusChange={handleConnectionChange} />
           </div>
         )}
       </div>
@@ -828,7 +843,7 @@ function ProfileDetailView({
                 </div>
 
                 {/* Contact Details - Only shown when connected (Desktop) */}
-                {isConnected && !isOwnProfile && profile.phone && (
+                {connected && !isOwnProfile && profile.phone && (
                   <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-2xl overflow-hidden">
                     <div className="px-5 py-3 bg-gradient-to-r from-green-100 to-emerald-100 border-b border-green-200">
                       <div className="flex items-center gap-2">
@@ -966,9 +981,14 @@ function ProfileDetailView({
             ) : null}
 
             {/* Connection Button — hidden once mutually connected */}
-            {!isOwnProfile && !isConnected && (
+            {connectionPending && (
+              <div className="flex-shrink-0 border-t border-myColor-100 bg-white px-5 py-4">
+                <div className="h-12 bg-gray-100 rounded-xl animate-pulse" />
+              </div>
+            )}
+            {showConnectionBar && (
               <div className="flex-shrink-0 border-t border-myColor-100 bg-white">
-                <ConnectionButton targetUserId={profileId} />
+                <ConnectionButton targetUserId={profileId} onStatusChange={handleConnectionChange} />
               </div>
             )}
           </div>

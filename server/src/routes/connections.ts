@@ -1,5 +1,6 @@
 import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
+import { requireVerified } from '../middleware/requireVerified.js';
 import {
   sendRequest,
   acceptRequest,
@@ -7,10 +8,11 @@ import {
   cancelRequest,
   getConnections,
   getConnectionBetweenUsers,
+  ConnectionNotAllowedError,
 } from '../services/connectionManager.js';
 import { createNotification } from '../services/notificationManager.js';
 import { readProfile } from '../services/profileManager.js';
-import { canSendRequest, consumeCredit, getQuotaStatus } from '../services/quotaManager.js';
+import { reserveCredit, refundCredit, getQuotaStatus } from '../services/quotaManager.js';
 import { ConnectionStatus } from '../models/connection.js';
 import { NotificationType } from '../models/notification.js';
 
@@ -24,7 +26,7 @@ router.get('/quota',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
 
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -53,9 +55,10 @@ router.get('/quota',
  */
 router.post('/',
   authenticateToken,
+  requireVerified,
   async (req, res) => {
     try {
-      const fromUserId = req.authenticatedUserId;
+      const fromUserId = req.user?.userId;
       const { toUserId } = req.body;
 
       if (!fromUserId) {
@@ -66,8 +69,9 @@ router.post('/',
         return res.status(400).json({ error: 'toUserId is required' });
       }
 
-      // Check quota before sending
-      const quotaCheck = await canSendRequest(fromUserId);
+      // Reserve a credit atomically (check + increment in one DB operation, so parallel
+      // requests cannot exceed the limit). Refunded below if the request is not created.
+      const quotaCheck = await reserveCredit(fromUserId);
       if (!quotaCheck.allowed) {
         const errorMessages = {
           DAILY_LIMIT_EXCEEDED: 'You have reached your daily connection request limit. Please try again tomorrow.',
@@ -77,16 +81,20 @@ router.post('/',
         return res.status(429).json({
           success: false,
           error: quotaCheck.reason,
-          message: errorMessages[quotaCheck.reason!],
+          message: errorMessages[quotaCheck.reason],
           quota: quotaCheck.quota,
         });
       }
 
       // Create connection request
-      const connection = await sendRequest(fromUserId, toUserId);
-
-      // Consume one credit after successful request
-      const updatedQuota = await consumeCredit(fromUserId);
+      let connection;
+      try {
+        connection = await sendRequest(fromUserId, toUserId, req.user!.gender);
+      } catch (error) {
+        await refundCredit(fromUserId);
+        throw error;
+      }
+      const updatedQuota = quotaCheck.quota;
 
       // Get sender's profile for notification
       const senderProfile = await readProfile(fromUserId);
@@ -114,6 +122,9 @@ router.post('/',
         quota: updatedQuota,
       });
     } catch (error) {
+      if (error instanceof ConnectionNotAllowedError) {
+        return res.status(403).json({ success: false, error: error.code, message: error.message });
+      }
       console.error('Error sending connection request:', error);
 
       if (error instanceof Error) {
@@ -123,6 +134,10 @@ router.post('/',
         if (error.message.includes('already exists') || error.message.includes('already connected')) {
           return res.status(409).json({ error: error.message });
         }
+      }
+      // Two requests to the same person at the same moment: the unique pair index rejects the second
+      if ((error as { code?: number })?.code === 11000) {
+        return res.status(409).json({ error: 'A connection request already exists between these users' });
       }
 
       res.status(500).json({
@@ -140,9 +155,10 @@ router.post('/',
  */
 router.patch('/:id',
   authenticateToken,
+  requireVerified,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       const { id: connectionId } = req.params;
       const { action } = req.body;
 
@@ -190,6 +206,9 @@ router.patch('/:id',
         },
       });
     } catch (error) {
+      if (error instanceof ConnectionNotAllowedError) {
+        return res.status(403).json({ success: false, error: error.code, message: error.message });
+      }
       console.error('Error updating connection:', error);
 
       if (error instanceof Error) {
@@ -222,7 +241,7 @@ router.get('/',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
 
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -295,7 +314,7 @@ router.get('/status/:userId',
   authenticateToken,
   async (req, res) => {
     try {
-      const currentUserId = req.authenticatedUserId;
+      const currentUserId = req.user?.userId;
       const { userId: otherUserId } = req.params;
 
       if (!currentUserId) {
@@ -344,7 +363,7 @@ router.delete('/:id',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       const { id: connectionId } = req.params;
 
       if (!userId) {

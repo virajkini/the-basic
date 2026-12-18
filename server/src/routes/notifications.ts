@@ -22,7 +22,7 @@ router.get('/',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
 
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -69,7 +69,7 @@ router.get('/unread-count',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
 
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -99,7 +99,7 @@ router.patch('/:id/read',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       const { id: notificationId } = req.params;
 
       if (!userId) {
@@ -144,7 +144,7 @@ router.patch('/read-all',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
 
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -175,7 +175,7 @@ router.post('/fcm-token',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
@@ -214,7 +214,7 @@ router.get('/fcm-token-status',
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
@@ -240,7 +240,7 @@ router.get('/fcm-token-status',
 router.get('/stream',
   authenticateToken,
   (req, res) => {
-    const userId = req.authenticatedUserId;
+    const userId = req.user?.userId;
 
     if (!userId) {
       return res.status(401).json({ error: 'User ID not found in token' });

@@ -2,6 +2,14 @@ package com.amgeljodi.app.ui.root
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.dropWhile
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SheetValue
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,7 +60,6 @@ fun AppEntryScreen(
     val uiState by viewModel.uiState.collectAsState()
     val useDebugUrl by viewModel.useDebugUrl.collectAsState(initial = false)
     val webUrl = deepLinkUrl ?: uiState.postLoginUrl
-    val loginSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
 
     BackHandler(enabled = uiState.route == AppRoute.PhoneEntry || uiState.route == AppRoute.OtpEntry) {
@@ -67,13 +74,15 @@ fun AppEntryScreen(
         viewModel.closePublicWebView()
     }
 
+    // The login sheet's steps (phone, OTP) are not separate screens: keying the animation by
+    // screen keeps the landing page and its one sheet in place while the step changes.
     AnimatedContent(
-        targetState = uiState.route,
+        targetState = uiState.route.screen(),
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         modifier = Modifier.fillMaxSize(),
         label = "app-entry"
-    ) { route ->
-        when (route) {
+    ) { screen ->
+        when (screen) {
             AppRoute.Splash -> SplashLoadingScreen()
             AppRoute.BootstrapError -> LoginErrorScreen(
                 title = "Couldn't restore your session",
@@ -109,47 +118,6 @@ fun AppEntryScreen(
                             .padding(top = 8.dp, end = 12.dp)
                     )
                 }
-
-                if (route == AppRoute.PhoneEntry || route == AppRoute.OtpEntry) {
-                    ModalBottomSheet(
-                        onDismissRequest = viewModel::goBackToLanding,
-                        sheetState = loginSheetState,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ) {
-                        when (route) {
-                            AppRoute.PhoneEntry -> PhoneEntryScreen(
-                                countries = AppEntryViewModel.supportedCountries,
-                                selectedCountry = uiState.selectedCountry,
-                                phone = uiState.phone,
-                                isLoading = uiState.isLoading,
-                                errorMessage = uiState.errorMessage,
-                                sheetMode = true,
-                                onCountrySelected = viewModel::onCountrySelected,
-                                onPhoneChanged = viewModel::onPhoneChanged,
-                                onContinue = viewModel::sendOtp,
-                                onGoogleSignIn = { viewModel.signInWithGoogle(context) }
-                            )
-
-                            AppRoute.OtpEntry -> OtpScreen(
-                                country = uiState.selectedCountry,
-                                phone = uiState.phone,
-                                otp = uiState.otp,
-                                resendCooldownSeconds = uiState.resendCooldownSeconds,
-                                isLoading = uiState.isLoading,
-                                errorMessage = uiState.errorMessage,
-                                infoMessage = uiState.infoMessage,
-                                sheetMode = true,
-                                onOtpChanged = viewModel::onOtpChanged,
-                                onVerify = viewModel::verifyOtp,
-                                onResend = viewModel::resendOtp,
-                                onChangeNumber = viewModel::editPhoneNumber
-                            )
-
-                            else -> Unit
-                        }
-                    }
-                }
             }
             AppRoute.WebView -> MainScreen(
                 baseUrl = webUrl,
@@ -157,6 +125,42 @@ fun AppEntryScreen(
                 onAuthLost = if (uiState.webViewMode == WebViewMode.Authenticated) viewModel::onWebAuthLost else null,
                 onExitRequested = if (uiState.webViewMode == WebViewMode.Public) viewModel::closePublicWebView else null
             )
+        }
+    }
+
+    if (uiState.route == AppRoute.PhoneEntry || uiState.route == AppRoute.OtpEntry) {
+        LoginSheet(step = uiState.route, onDismiss = viewModel::goBackToLanding) { step ->
+            when (step) {
+                AppRoute.PhoneEntry -> PhoneEntryScreen(
+                    countries = AppEntryViewModel.supportedCountries,
+                    selectedCountry = uiState.selectedCountry,
+                    phone = uiState.phone,
+                    isLoading = uiState.isLoading,
+                    errorMessage = uiState.errorMessage,
+                    sheetMode = true,
+                    onCountrySelected = viewModel::onCountrySelected,
+                    onPhoneChanged = viewModel::onPhoneChanged,
+                    onContinue = viewModel::sendOtp,
+                    onGoogleSignIn = { viewModel.signInWithGoogle(context) }
+                )
+
+                AppRoute.OtpEntry -> OtpScreen(
+                    country = uiState.selectedCountry,
+                    phone = uiState.phone,
+                    otp = uiState.otp,
+                    resendCooldownSeconds = uiState.resendCooldownSeconds,
+                    isLoading = uiState.isLoading,
+                    errorMessage = uiState.errorMessage,
+                    infoMessage = uiState.infoMessage,
+                    sheetMode = true,
+                    onOtpChanged = viewModel::onOtpChanged,
+                    onVerify = viewModel::verifyOtp,
+                    onResend = viewModel::resendOtp,
+                    onChangeNumber = viewModel::editPhoneNumber
+                )
+
+                else -> Unit
+            }
         }
     }
 
@@ -215,5 +219,52 @@ private fun SplashLoadingScreen() {
         contentAlignment = Alignment.Center
     ) {
         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Phone and OTP entry are steps of the login sheet shown over the landing screen. */
+private fun AppRoute.screen(): AppRoute = when (this) {
+    AppRoute.PhoneEntry, AppRoute.OtpEntry -> AppRoute.Landing
+    else -> this
+}
+
+/**
+ * One bottom sheet for the whole login (phone → OTP). The sheet stays open between steps, so
+ * the keyboard never races a sheet that is still sliding up, and each opening gets a fresh
+ * sheet state. If the sheet ends up hidden by any path (scrim tap while the keyboard is up,
+ * swipe down), the app goes back to the landing state, so no invisible sheet is left blocking taps.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LoginSheet(
+    step: AppRoute,
+    onDismiss: () -> Unit,
+    content: @Composable (AppRoute) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+
+    LaunchedEffect(sheetState) {
+        snapshotFlow { sheetState.currentValue }
+            .dropWhile { it == SheetValue.Hidden } // still opening
+            .first { it == SheetValue.Hidden }
+        latestOnDismiss()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                val forward = targetState == AppRoute.OtpEntry
+                (slideInHorizontally { w -> if (forward) w / 3 else -w / 3 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { w -> if (forward) -w / 3 else w / 3 } + fadeOut())
+            },
+            label = "login-step"
+        ) { current -> content(current) }
     }
 }

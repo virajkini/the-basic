@@ -6,6 +6,7 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl as getCloudFrontSignedUrl } from '@aws-sdk/cloudfront-signer';
+import { assertStageSafeKey } from '../config/stageS3Guard.js';
 
 /**
  * Manages generated profile-bio-data PDFs on S3.
@@ -136,6 +137,7 @@ export async function uploadProfilePdf(
   const tsTag = ts.toISOString().replace(/[:.]/g, '-').slice(0, 19); // 2025-01-01T12-00-00
   const fileName = `${safeFirst}-${id}-${tsTag}.pdf`;
   const key = `${profilePdfPrefix(userId)}${fileName}`;
+  assertStageSafeKey(key, 'upload');
 
   await s3Client.send(
     new PutObjectCommand({
@@ -166,6 +168,7 @@ export async function deleteProfilePdf(userId: string, key: string): Promise<voi
   if (key.includes('..')) {
     throw new Error('Access denied: invalid key');
   }
+  assertStageSafeKey(key, 'delete');
 
   await s3Client.send(
     new DeleteObjectCommand({

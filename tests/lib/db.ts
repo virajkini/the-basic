@@ -1,0 +1,68 @@
+/**
+ * Stage database access for tests. Only ever opens amgeljodi_stage for writes.
+ */
+import { Db, MongoClient } from 'mongodb';
+import { assertStageDb, env, STAGE_DB_NAME } from './env.js';
+
+let client: MongoClient | null = null;
+
+export async function stageDb(): Promise<Db> {
+  assertStageDb(STAGE_DB_NAME);
+  if (!client) {
+    client = new MongoClient(env.mongoUri);
+    await client.connect();
+  }
+  return client.db(STAGE_DB_NAME);
+}
+
+export async function closeDb(): Promise<void> {
+  await client?.close();
+  client = null;
+}
+
+export type VerificationStatus =
+  | 'pending' | 'not_reachable' | 'callback' | 'verified'
+  | 'invalid' | 'not_gsb' | 'got_married' | 'on_hold';
+
+/** Same rule as server verificationFields(): verified === (status === 'verified'). */
+export async function setVerification(userId: string, status: VerificationStatus): Promise<void> {
+  const db = await stageDb();
+  await db.collection('profiles').updateOne(
+    { _id: userId as any },
+    { $set: { verificationStatus: status, verified: status === 'verified', updatedAt: new Date() } },
+  );
+}
+
+export async function getProfile(userId: string): Promise<Record<string, any> | null> {
+  const db = await stageDb();
+  return db.collection('profiles').findOne({ _id: userId as any });
+}
+
+export async function getUserByPhone(phone: string): Promise<Record<string, any> | null> {
+  const db = await stageDb();
+  return db.collection('users').findOne({ phone });
+}
+
+/** Remove connections, notifications and quota usage between/for the given users. */
+export async function clearConnectionsFor(userIds: string[]): Promise<void> {
+  const db = await stageDb();
+  await db.collection('connections').deleteMany({
+    $or: [{ fromUserId: { $in: userIds } }, { toUserId: { $in: userIds } }],
+  });
+  await db.collection('notifications').deleteMany({ userId: { $in: userIds } });
+  const today = new Date().toISOString().split('T')[0];
+  await db.collection('connection_quotas').updateMany(
+    { _id: { $in: userIds as any[] } },
+    { $set: { dailyCount: 0, dailyResetDate: today, totalUsed: 0 } },
+  );
+}
+
+export async function setQuota(userId: string, fields: Record<string, unknown>): Promise<void> {
+  const db = await stageDb();
+  await db.collection('connection_quotas').updateOne({ _id: userId as any }, { $set: fields }, { upsert: true });
+}
+
+export async function setFavorites(userId: string, favoriteUserIds: string[]): Promise<void> {
+  const db = await stageDb();
+  await db.collection('profiles').updateOne({ _id: userId as any }, { $set: { favoriteUserIds } });
+}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { authFetch } from '../app/utils/authFetch'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api'
@@ -33,56 +33,76 @@ export interface FullProfile {
   foodPreference?: 'pure_veg' | 'non_veg' | 'eggetarian' | null
 }
 
-// Module-level cache - persists across component lifecycle
-interface CachedProfileData {
-  profile: FullProfile
-  isConnected: boolean
+/**
+ * Profile cache (stale-while-revalidate).
+ * Reopening a profile shows the saved copy at once, and the server copy always replaces it.
+ * The saved copy never keeps connection-dependent data: last name and phone are dropped,
+ * and `isConnected` is only reported from the fresh response (`fresh: true`), so an old
+ * "Connect" bar or an old phone number can never flash on screen.
+ */
+const profileCache = new Map<string, FullProfile>()
+
+function withoutContactDetails(profile: FullProfile): FullProfile {
+  return { ...profile, lastName: null, phone: null }
 }
-const profileCache = new Map<string, CachedProfileData>()
 
 export function useProfileData(profileId: string) {
-  const cachedData = profileCache.get(profileId)
-  const [profile, setProfile] = useState<FullProfile | null>(() => cachedData?.profile || null)
-  const [isConnected, setIsConnected] = useState<boolean>(() => cachedData?.isConnected || false)
-  const [loading, setLoading] = useState(() => !profileCache.has(profileId))
+  const [profile, setProfile] = useState<FullProfile | null>(() => profileCache.get(profileId) ?? null)
+  const [isConnected, setIsConnected] = useState(false)
+  const [fresh, setFresh] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const fetchedRef = useRef(false)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  // Opening a different profile: start from its saved copy (if any), not the previous one
+  const [shownId, setShownId] = useState(profileId)
+  if (shownId !== profileId) {
+    setShownId(profileId)
+    setProfile(profileCache.get(profileId) ?? null)
+    setIsConnected(false)
+    setFresh(false)
+    setError(null)
+  }
 
   useEffect(() => {
-    // Already fetched in this component instance
-    if (fetchedRef.current) return
-
-    // Already have cached data
-    if (profileCache.has(profileId)) {
-      const cached = profileCache.get(profileId)!
-      setProfile(cached.profile)
-      setIsConnected(cached.isConnected)
-      setLoading(false)
-      return
-    }
-
-    // Mark as fetched immediately
-    fetchedRef.current = true
+    let cancelled = false
 
     const fetchProfile = async () => {
       try {
         const response = await authFetch(`${API_BASE}/profiles/view/${profileId}`)
         if (!response.ok) throw new Error('Failed to load profile')
         const data = await response.json()
-        profileCache.set(profileId, { profile: data.profile, isConnected: data.isConnected })
+        if (cancelled) return
+        profileCache.set(profileId, withoutContactDetails(data.profile))
         setProfile(data.profile)
         setIsConnected(data.isConnected)
+        setFresh(true)
+        setError(null)
       } catch (err) {
+        if (cancelled) return
+        // The server refused (removed, switched off...): drop the saved copy, show the error
+        profileCache.delete(profileId)
         if (err instanceof Error && err.message !== 'Session expired') {
+          setProfile(null)
           setError(err.message)
         }
-      } finally {
-        setLoading(false)
       }
     }
 
     fetchProfile()
-  }, [profileId])
+    return () => { cancelled = true }
+  }, [profileId, reloadKey])
 
-  return { profile, loading, error, isConnected }
+  const reload = useCallback(() => setReloadKey((k) => k + 1), [])
+
+  return {
+    profile,
+    /** Nothing to show yet (no saved copy, no response). */
+    loading: !profile && !error,
+    error,
+    /** Only meaningful when `fresh` is true. */
+    isConnected,
+    /** The server response has arrived; connection-dependent parts can be shown. */
+    fresh,
+    reload,
+  }
 }

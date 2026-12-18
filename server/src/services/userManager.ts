@@ -1,10 +1,13 @@
 import { getDatabase } from '../db/mongodb.js';
 import { User } from '../models/user.js';
+import { IS_STAGE } from '../config/appEnv.js';
 
 function generateUserId(): string {
   // 8 hex chars = 4 billion possibilities, negligible collision risk
   const hex = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
-  return `u_${hex}`;
+  // Stage users get a distinct prefix so they can never share an S3 folder with a
+  // prod user (stage and prod share the bucket; see config/stageS3Guard.ts).
+  return IS_STAGE ? `u_stg_${hex}` : `u_${hex}`;
 }
 
 /**

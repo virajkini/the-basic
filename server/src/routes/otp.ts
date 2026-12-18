@@ -8,15 +8,15 @@
 
 import express, { Request, Response } from 'express';
 import { sendOtp, verifyOtp, resendOtp } from '../services/msg91Service.js';
-import { otpRateLimiter, verifyRateLimiter } from '../middleware/otpRateLimit.js';
+import { otpRateLimiter, verifyRateLimiter, MAX_WRONG_OTP_ATTEMPTS } from '../middleware/otpRateLimit.js';
 import { BYPASS_OTP, STAGE_OTP_CODE } from '../config/appEnv.js';
 import { createPhoneSession } from './auth.js';
 
 const router = express.Router();
 
 // Temporary storage for request IDs (in production, use Redis or similar)
-// Maps phone number to request ID
-const otpSessions = new Map<string, { requestId: string; expiresAt: number }>();
+// Maps phone number to request ID and the wrong guesses made against that OTP
+const otpSessions = new Map<string, { requestId: string; expiresAt: number; wrongAttempts: number }>();
 
 // Cleanup expired sessions every 5 minutes
 setInterval(() => {
@@ -61,6 +61,7 @@ router.post('/send', otpRateLimiter, async (req: Request, res: Response) => {
     otpSessions.set(phone, {
       requestId,
       expiresAt: Date.now() + 10 * 60 * 1000,
+      wrongAttempts: 0,
     });
 
     console.log(`[OTP] OTP sent successfully. Request ID: ${requestId}`);
@@ -136,6 +137,15 @@ router.post('/verify', verifyRateLimiter, async (req: Request, res: Response) =>
     const isValid = BYPASS_OTP ? otp === STAGE_OTP_CODE : await verifyOtp(session.requestId, otp);
 
     if (!isValid) {
+      // Cancel the OTP after too many wrong guesses, so a 4-digit code can't be brute-forced.
+      session.wrongAttempts += 1;
+      if (session.wrongAttempts >= MAX_WRONG_OTP_ATTEMPTS) {
+        otpSessions.delete(phone);
+        return res.status(429).json({
+          error: 'Too many wrong attempts',
+          message: 'Too many wrong attempts. Please request a new OTP.',
+        });
+      }
       return res.status(400).json({
         error: 'Invalid OTP',
         message: 'The OTP you entered is incorrect',
@@ -191,6 +201,7 @@ router.post('/resend', otpRateLimiter, async (req: Request, res: Response) => {
     otpSessions.set(phone, {
       requestId,
       expiresAt: Date.now() + 10 * 60 * 1000,
+      wrongAttempts: 0,
     });
 
     console.log(`[OTP] OTP resent successfully. Request ID: ${requestId}`);

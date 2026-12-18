@@ -6,12 +6,14 @@ import { parseCreateProfileBody, parseProfileUpdateBody } from '../validation/pr
 import { authenticateToken } from '../middleware/auth.js';
 import { verifyUserOwnership, verifyUserIdMatch } from '../middleware/verifyOwnership.js';
 import { getOtherUserProfileImages, signedUrlsFromKeys } from '../services/fileManager.js';
-import { generateAccessToken, getAccessTokenCookieOptions } from './auth.js';
 import { getConnectionBetweenUsers } from '../services/connectionManager.js';
 import { findUserById, findUserByPhone, findUserByEmail, linkPhoneToUser, linkEmailToUser, deleteUser } from '../services/userManager.js';
 import { rankProfiles } from '../lib/rankProfiles.js';
 import { createNotification } from '../services/notificationManager.js';
 import { NotificationType } from '../models/notification.js';
+
+/** Longest name-search input accepted (no first name is longer). */
+const NAME_SEARCH_MAX = 50;
 
 const router = express.Router();
 
@@ -93,7 +95,7 @@ router.post(
   authenticateToken,
   async (req, res) => {
     try {
-      const userId = req.authenticatedUserId;
+      const userId = req.user?.userId;
       if (!userId) {
         return res.status(401).json({ error: 'User ID not found in token' });
       }
@@ -130,10 +132,10 @@ router.get('/discover',
   compression({ threshold: 1024 }),
   async (req, res) => {
     try {
-      const currentUserId = req.authenticatedUserId;
-      const isVerified = req.authenticatedUserVerified ?? false;
+      const currentUserId = req.user?.userId;
+      const isVerified = req.user?.verified ?? false;
       //const isVerified = true; // TEMP: Allow all as verified for testing
-      const currentGender = req.authenticatedUserGender;
+      const currentGender = req.user?.gender;
 
       if (!currentUserId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -159,8 +161,9 @@ router.get('/discover',
       const ageMax = parseInt(req.query.ageMax as string);
       if (!isNaN(ageMin) && ageMin >= 18) filters.ageMin = ageMin;
       if (!isNaN(ageMax) && ageMax >= 18) filters.ageMax = ageMax;
-      const nameParam = req.query.name as string;
-      if (nameParam && nameParam.trim()) filters.name = nameParam.trim();
+      // Plain string only (?name[]=x / ?name[$ne]= are ignored), capped to a sensible length
+      const nameParam = typeof req.query.name === 'string' ? req.query.name.trim().slice(0, NAME_SEARCH_MAX) : '';
+      if (nameParam) filters.name = nameParam;
 
       const favParam = String(req.query.favoritesOnly ?? '').toLowerCase();
       const favoritesOnly = favParam === '1' || favParam === 'true' || favParam === 'yes';
@@ -291,8 +294,8 @@ router.get('/view/:userId',
   async (req, res) => {
     try {
       const { userId: targetUserId } = req.params;
-      const viewerUserId = req.authenticatedUserId;
-      const isVerified = req.authenticatedUserVerified ?? false;
+      const viewerUserId = req.user?.userId;
+      const isVerified = req.user?.verified ?? false;
 
       if (!viewerUserId) {
         return res.status(401).json({ error: 'User ID not found in token' });
@@ -322,9 +325,10 @@ router.get('/view/:userId',
         isConnected = connection?.status === 'ACCEPTED';
       }
 
-      // Get phone number if connected
+      // Phone number: own profile, or connected AND the viewer is still verified
+      // (a switched-off user keeps old connections but no longer sees contact numbers)
       let phone: string | null = null;
-      if (isConnected) {
+      if (isOwnProfile || (isConnected && isVerified)) {
         const user = await findUserById(targetUserId);
         phone = user?.phone || null;
       }
@@ -348,7 +352,7 @@ router.get('/view/:userId',
           _id: profile._id,
           firstName: profile.firstName,
           lastName: isConnected ? profile.lastName : null, // Show only when connected
-          phone: isConnected ? phone : null, // Show only when connected
+          phone, // own profile, or connected and viewer verified (see above)
           dob: profile.dob,
           age,
           nativePlace: profile.nativePlace,
@@ -399,29 +403,6 @@ router.get('/:userId',
 
       if (!profile) {
         return res.status(404).json({ error: 'Profile not found' });
-      }
-
-      // Check if verified, subscribed, or gender changed from token values
-      const tokenVerified = req.authenticatedUserVerified ?? false;
-      const tokenSubscribed = req.authenticatedUserSubscribed ?? false;
-      const tokenGender = req.authenticatedUserGender ?? null;
-      const dbVerified = profile.verified ?? false;
-      const dbSubscribed = profile.subscribed ?? false;
-      const dbGender = profile.gender ?? null;
-
-      if (tokenVerified !== dbVerified || tokenSubscribed !== dbSubscribed || tokenGender !== dbGender) {
-        // Generate new access token with updated values
-        const newAccessToken = generateAccessToken({
-          phone: req.authenticatedUserPhone,
-          email: req.authenticatedUserEmail,
-          authProvider: req.authenticatedUserAuthProvider ?? 'phone',
-          userId: req.authenticatedUserId!,
-          verified: dbVerified,
-          subscribed: dbSubscribed,
-          gender: dbGender,
-        });
-
-        res.cookie('accessToken', newAccessToken, getAccessTokenCookieOptions());
       }
 
       // Calculate age from DOB for response
@@ -483,7 +464,7 @@ router.post('/',
   async (req, res) => {
     try {
       const { userId } = req.body;
-      const authenticatedUserId = req.authenticatedUserId;
+      const authenticatedUserId = req.user?.userId;
 
       if (!userId) {
         return res.status(400).json({ error: 'User ID is required' });
@@ -498,24 +479,13 @@ router.post('/',
         return res.status(parsed.status).json({ error: parsed.error });
       }
 
-      const authProvider = req.authenticatedUserAuthProvider ?? 'phone';
+      const authProvider = req.user?.authProvider ?? 'phone';
       const linkResult = await applyAccountLinking(userId, authProvider, req.body as Record<string, unknown>);
       if (!linkResult.ok) {
         return res.status(409).json({ error: linkResult.error });
       }
 
       const profile = await createProfile(userId, parsed.data);
-
-      const newAccessToken = generateAccessToken({
-        phone: linkResult.linkedPhone ?? req.authenticatedUserPhone,
-        email: linkResult.linkedEmail ?? req.authenticatedUserEmail,
-        authProvider,
-        userId: req.authenticatedUserId!,
-        verified: profile.verified ?? false,
-        subscribed: profile.subscribed ?? false,
-        gender: profile.gender ?? null,
-      });
-      res.cookie('accessToken', newAccessToken, getAccessTokenCookieOptions());
 
       res.status(201).json({
         success: true,
@@ -585,7 +555,7 @@ router.put('/:userId',
 
       const prevFavoriteIds: string[] = existingProfile.favoriteUserIds ?? [];
 
-      const authProvider = req.authenticatedUserAuthProvider ?? 'phone';
+      const authProvider = req.user?.authProvider ?? 'phone';
       const linkResult = await applyAccountLinking(userId, authProvider, req.body as Record<string, unknown>);
       if (!linkResult.ok) {
         return res.status(409).json({ error: linkResult.error });
@@ -612,19 +582,6 @@ router.put('/:userId',
 
     if (!updatedProfile) {
       return res.status(404).json({ error: 'Profile not found' });
-    }
-
-    if (linkResult.linkedPhone || linkResult.linkedEmail) {
-      const newToken = generateAccessToken({
-        phone: linkResult.linkedPhone ?? req.authenticatedUserPhone,
-        email: linkResult.linkedEmail ?? req.authenticatedUserEmail,
-        authProvider,
-        userId: req.authenticatedUserId!,
-        verified: updatedProfile.verified ?? false,
-        subscribed: updatedProfile.subscribed ?? false,
-        gender: updatedProfile.gender ?? null,
-      });
-      res.cookie('accessToken', newToken, getAccessTokenCookieOptions());
     }
 
     res.status(200).json({

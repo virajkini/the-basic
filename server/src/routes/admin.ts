@@ -130,7 +130,7 @@ router.patch('/profiles/:userId/verification-status',
         return res.status(404).json({ error: 'Profile not found' });
       }
 
-      adminAudit(req.authenticatedUserId, 'set_verification_status', userId, { status });
+      adminAudit(req.user?.userId, 'set_verification_status', userId, { status });
       res.json({
         success: true,
         profile: {
@@ -205,7 +205,7 @@ router.post('/users',
       }
 
       const user = await createUser(phone);
-      adminAudit(req.authenticatedUserId, 'create_user', user._id, { phone });
+      adminAudit(req.user?.userId, 'create_user', user._id, { phone });
       res.status(201).json({ success: true, userId: user._id, phone: user.phone });
     } catch (error) {
       if (error instanceof Error && error.message === 'Phone number already exists') {
@@ -284,7 +284,7 @@ router.get(
       }
 
       const results = await generatePageAssetPresignedUrls(filenames);
-      adminAudit(req.authenticatedUserId, 'presign_page_assets', undefined, {
+      adminAudit(req.user?.userId, 'presign_page_assets', undefined, {
         count: filenames.length,
         names: filenames,
       });
@@ -348,7 +348,7 @@ router.get('/users/:userId/files/presign',
       const profile = await readProfile(userId);
       const existingCount = profile?.photoKeys?.length;
       const results = await generateMultiplePresignedUrls(userId, countNum, fileTypes, existingCount);
-      adminAudit(req.authenticatedUserId, 'presign_files', userId, { count: countNum });
+      adminAudit(req.user?.userId, 'presign_files', userId, { count: countNum });
       res.json({ success: true, urls: results, count: results.length });
     } catch (error) {
       console.error('Error generating presigned URLs (admin):', error);
@@ -413,7 +413,7 @@ router.delete('/users/:userId/files',
       }
       await deleteFile(key, userId);
       await removePhotoKey(userId, key);
-      adminAudit(req.authenticatedUserId, 'delete_file', userId);
+      adminAudit(req.user?.userId, 'delete_file', userId);
       res.json({ success: true, message: 'File deleted successfully', key });
     } catch (error) {
       console.error('Error deleting file (admin):', error);
@@ -467,7 +467,7 @@ router.post('/users/:userId/profile',
       }
 
       const profile = await createProfile(userId, profileData);
-      adminAudit(req.authenticatedUserId, 'create_profile', userId);
+      adminAudit(req.user?.userId, 'create_profile', userId);
       res.status(201).json({ success: true, profile });
     } catch (error: unknown) {
       const err = error as { code?: number };
@@ -513,7 +513,7 @@ router.put('/users/:userId/profile',
       if (!updatedProfile) {
         return res.status(404).json({ error: 'Profile not found' });
       }
-      adminAudit(req.authenticatedUserId, 'update_profile', userId);
+      adminAudit(req.user?.userId, 'update_profile', userId);
       res.status(200).json({ success: true, profile: updatedProfile });
     } catch (error) {
       console.error('Error updating profile (admin):', error);
@@ -655,7 +655,7 @@ router.post('/notifications/send',
         return res.status(400).json({ error: 'body is required' });
       }
 
-      const actorUserId = req.authenticatedUserId!;
+      const actorUserId = req.user!.userId;
       const results = await Promise.allSettled(
         userIds.map((userId: string) => createCustomNotification(userId, actorUserId, title, body, imageUrl))
       );
@@ -710,7 +710,7 @@ router.post('/notifications/broadcast',
       const tokens = profiles.map((p) => p.fcmToken).filter(Boolean) as string[];
       const sent = await sendMulticastNotification(tokens, title, body, { channelId: 'custom', type: 'CUSTOM' }, imageUrl);
 
-      adminAudit(req.authenticatedUserId, 'broadcast_notification', undefined, {
+      adminAudit(req.user?.userId, 'broadcast_notification', undefined, {
         totalWithTokens: tokens.length,
         fcmSent: sent,
         title,

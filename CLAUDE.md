@@ -32,7 +32,16 @@ npm run build            # Production build
 npm run lint             # ESLint
 ```
 
-There are no automated tests in this repo.
+### Tests (`cd tests`) — stage only, see `tests/README.md`
+```bash
+npm run all              # start stack on stage → seed 50 personas → security → 3 browsers → HTML report
+npm run all -- --only=security          # or web, web-mobile-chrome, security-last, report
+npm run seed             # wipe + reseed amgeljodi_stage (never prod)
+```
+Use the `/run-tests` skill for a full run (adds the Android UX pass) and `/check-tests` after
+changes land on `main`. Reports go to `tests/reports/` (git-ignored). On stage the server refuses
+S3 writes/deletes outside stage users' folders (`server/src/config/stageS3Guard.ts`); stage-created
+users get `u_stg_` ids.
 
 ## Architecture
 
@@ -56,6 +65,9 @@ The server uses `APP_ENV=stage` to switch database from `amgeljodi` → `amgeljo
 
 ### Authentication
 OTP via MSG91 SMS → JWT issued by server → stored as an httpOnly cookie with `domain: .amgeljodi.com`. The protected Next.js layout (`app/(protected)/layout.tsx`) reads this cookie server-side via `cookies()` and redirects unauthenticated users to the home app.
+
+The JWT carries identity only (`userId`, `authProvider`). `middleware/auth.ts` loads the rest (`verified`, `subscribed`, `gender`, `phone`, `email`) from the DB on every request into `req.user`, so admin changes apply on the next request and deleted users get 401. Don't put account state back in the token.
+Verified-only APIs (send/accept/reject connection requests, kundali, create bio-data) use `middleware/requireVerified.ts`; switched-off statuses (`not_gsb`, `got_married`, `invalid`) set `verified=false`, so they are blocked too. Mark new verified-only routes with `verifiedOnly: true` in `tests/security/routes.ts`.
 
 ### Client ↔ Server connection
 Both client apps talk to the server via `NEXT_PUBLIC_API_BASE_URL`. The home app also needs `NEXT_PUBLIC_APP_URL`; the protected app needs `NEXT_PUBLIC_HOME_URL`.

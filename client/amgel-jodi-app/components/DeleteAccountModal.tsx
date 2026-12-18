@@ -3,6 +3,10 @@
 import { useState } from 'react'
 import posthog from 'posthog-js'
 import { createPortal } from 'react-dom'
+import { authFetch } from '../app/utils/authFetch'
+import { useBackToClose } from '../hooks/useBackToClose'
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api'
 
 interface DeleteAccountModalProps {
   isOpen: boolean
@@ -13,6 +17,14 @@ export default function DeleteAccountModal({ isOpen, onClose }: DeleteAccountMod
   const [confirmationText, setConfirmationText] = useState('')
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Back closes the modal, except while the deletion is running
+  useBackToClose(isOpen, () => {
+    if (isDeleting) return
+    setConfirmationText('')
+    setError(null)
+    onClose()
+  })
 
   if (!isOpen) return null
 
@@ -25,7 +37,7 @@ export default function DeleteAccountModal({ isOpen, onClose }: DeleteAccountMod
     setError(null)
 
     try {
-      const response = await fetch('/api/users/account', {
+      const response = await authFetch(`${API_BASE}/users/account`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -34,7 +46,7 @@ export default function DeleteAccountModal({ isOpen, onClose }: DeleteAccountMod
       })
 
       if (!response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => ({}))
         throw new Error(data.message || data.error || 'Failed to delete account')
       }
 
