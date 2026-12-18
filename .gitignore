@@ -7,3 +7,12 @@ build/
 .agents/
 local.properties
 .env.local
+
+# Test suite: run output and local state (never committed)
+tests/reports/
+tests/.state/
+tests/test-results/
+tests/playwright-report/
+
+# Kotlin compiler cache
+client/amgel-jodi-android/.kotlin/
