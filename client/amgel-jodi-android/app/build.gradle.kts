@@ -41,6 +41,19 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"${localProperties.getProperty("dev.apiUrl", "https://api.amgeljodi.com/api")}\"")
             buildConfigField("Boolean", "ALLOW_URL_TOGGLE", "true")
         }
+        // Test build for tests/android (AI UX review on the emulator). Everything points at the
+        // local stage stack, reached through `adb reverse tcp:3000/3001/3002`. Same applicationId
+        // as prod so google-services.json (push) still works; it replaces the installed app on
+        // the emulator only. PostHog goes to a dead address so test sessions never hit analytics.
+        create("stage") {
+            initWith(getByName("debug"))
+            matchingFallbacks += listOf("debug")
+            buildConfigField("String", "BASE_URL", "\"http://localhost:3002/dashboard\"")
+            buildConfigField("String", "DEBUG_URL", "\"http://localhost:3002/dashboard\"")
+            buildConfigField("String", "API_BASE_URL", "\"http://localhost:3001/api\"")
+            buildConfigField("Boolean", "ALLOW_URL_TOGGLE", "true")
+            buildConfigField("String", "POSTHOG_HOST", "\"http://127.0.0.1:9\"")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

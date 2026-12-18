@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -396,6 +399,7 @@ private fun GoogleColorIcon() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OtpScreen(
     country: CountryOption,
@@ -413,6 +417,12 @@ fun OtpScreen(
 ) {
     val scrollState = rememberScrollState()
     val fontScale = LocalDensity.current.fontScale
+    val imeVisible = WindowInsets.isImeVisible
+
+    // When the number pad opens, scroll so the OTP boxes and "Verify and continue" sit just above it
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) scrollState.animateScrollTo(scrollState.maxValue)
+    }
 
     AuthContainer(sheetMode = sheetMode) {
         Column(
@@ -528,13 +538,6 @@ fun OtpScreen(
                 }
             }
 
-            Text(
-                text = "Wait for the timer before requesting another OTP.",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
