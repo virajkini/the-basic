@@ -6,6 +6,7 @@ import android.os.Build
 import android.webkit.WebChromeClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -94,9 +95,9 @@ fun MainScreen(
     // Permission states
     val cameraPermission = rememberPermissionState(Manifest.permission.CAMERA)
 
-    // Image picker launcher
+    // Image picker launcher: the system photo picker, which needs no storage permission
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) {
             viewModel.processImages(uris)
@@ -140,7 +141,9 @@ fun MainScreen(
         webViewBridge.bridgeEvents.collect { event ->
             when (event) {
                 is BridgeEvent.PickImages -> {
-                    imagePickerLauncher.launch("image/*")
+                    imagePickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
                 }
 
                 is BridgeEvent.TakePhoto -> {
@@ -240,7 +243,9 @@ fun MainScreen(
                         },
                         onFileUploadRequest = { params ->
                             pendingFileChooserParams = params
-                            imagePickerLauncher.launch("image/*")
+                            imagePickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
                         }
                     )
                 }
