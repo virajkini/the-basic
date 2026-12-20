@@ -27,9 +27,8 @@ export function AuthProvider({
 }) {
   useEffect(() => {
     if (user?.userId) {
+      // Never send contact details (phone, email) to analytics.
       posthog.identify(user.userId, {
-        phone: user.phone,
-        email: user.email,
         auth_provider: user.authProvider,
         verified: user.verified,
         subscribed: user.subscribed,
