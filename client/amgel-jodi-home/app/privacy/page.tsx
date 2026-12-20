@@ -103,7 +103,7 @@ export default function PrivacyPolicy() {
                 <li><strong>SMS</strong> (MSG91): to send one-time passwords (OTP) to your phone number when you log in.</li>
                 <li><strong>WhatsApp</strong> (Meta Platforms, through the WhatsApp Business Platform): to send you reminders about pending connection requests and account updates, if you have agreed to receive them. Meta receives your phone number and the content of these messages.</li>
                 <li><strong>Push notifications</strong> (Google Firebase Cloud Messaging): to deliver notifications to the Amgel Jodi app.</li>
-                <li><strong>Product analytics</strong> (PostHog): to understand how the platform is used so we can improve it.</li>
+                <li><strong>Product analytics and security monitoring</strong> (PostHog): to understand how the platform is used so we can improve it. When someone requests a login OTP, we also record the phone number entered and the IP address of the request, to detect and block misuse of our login.</li>
                 <li><strong>Kundali matching</strong> (astrology and map services): to calculate horoscope compatibility from the birth details you choose to provide.</li>
               </ul>
               <p>

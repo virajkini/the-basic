@@ -8,7 +8,8 @@
 
 import express, { Request, Response } from 'express';
 import { sendOtp, verifyOtp, resendOtp } from '../services/msg91Service.js';
-import { otpRateLimiter, verifyRateLimiter, MAX_WRONG_OTP_ATTEMPTS } from '../middleware/otpRateLimit.js';
+import { otpRateLimiter, otpIpRateLimiter, verifyRateLimiter, MAX_WRONG_OTP_ATTEMPTS } from '../middleware/otpRateLimit.js';
+import { trackOtpRequest } from '../services/analytics.js';
 import { BYPASS_OTP, STAGE_OTP_CODE } from '../config/appEnv.js';
 import { createPhoneSession } from './auth.js';
 
@@ -32,7 +33,7 @@ setInterval(() => {
  * POST /api/otp/send
  * Send OTP to phone number
  */
-router.post('/send', otpRateLimiter, async (req: Request, res: Response) => {
+router.post('/send', trackOtpRequest('send'), otpIpRateLimiter, otpRateLimiter, async (req: Request, res: Response) => {
   try {
     const { phone } = req.body;
 
@@ -182,7 +183,7 @@ router.post('/verify', verifyRateLimiter, async (req: Request, res: Response) =>
  * POST /api/otp/resend
  * Resend OTP to phone number
  */
-router.post('/resend', otpRateLimiter, async (req: Request, res: Response) => {
+router.post('/resend', trackOtpRequest('resend'), otpIpRateLimiter, otpRateLimiter, async (req: Request, res: Response) => {
   try {
     const { phone } = req.body;
 

@@ -1,6 +1,7 @@
 /**
  * OTP rate limits. Runs LAST (after all web tests). Limits are per phone number (a faked
- * X-Forwarded-For must not reset them); each test uses its own random phone.
+ * X-Forwarded-For must not reset them) and per caller IP for sending; each test uses its own
+ * random phone.
  */
 import { test, expect, finding, observe } from '../lib/fixtures.js';
 import { randomTestPhone } from '../lib/fresh.js';
@@ -33,6 +34,27 @@ test('OTP send limit cannot be bypassed by faking X-Forwarded-For', async ({ api
     });
   }
   expect.soft(accepted).toBeLessThanOrEqual(5);
+});
+
+test('OTP send is limited per caller IP across different numbers (9th in an hour is refused)', async ({ api }) => {
+  // Locally there is no App Runner proxy, so imitate it: the last X-Forwarded-For entry is the
+  // address the proxy appended (fixed here); the entries before it are faked by the caller.
+  const proxySeen = '192.0.2.77';
+  const statuses: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const r = await api.anon().post('/otp/send', { phone: randomTestPhone() }, { 'X-Forwarded-For': `198.51.100.${i + 1}, ${proxySeen}` });
+    statuses.push(r.status());
+  }
+  observe('OTP send per-IP limit', statuses.join(', '));
+  if (statuses[8] !== 429) {
+    finding({
+      kind: 'security', severity: 'high',
+      title: 'One caller can request OTPs for unlimited different numbers',
+      detail: `9 OTPs to 9 different numbers from one IP: ${statuses.join(', ')}. otpIpRateLimiter should refuse the 9th.`,
+    });
+  }
+  expect.soft(statuses.slice(0, 8).every((s) => s === 200)).toBe(true);
+  expect.soft(statuses[8]).toBe(429);
 });
 
 test('OTP verify is limited (brute force protection)', async ({ api }) => {

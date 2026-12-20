@@ -31,7 +31,8 @@
     "google-auth-library": "^10.9.0",
     "jsonwebtoken": "^9.0.2",
     "mongodb": "^7.0.0",
-    "pdfkit": "^0.18.0"
+    "pdfkit": "^0.18.0",
+    "posthog-node": "^5.21.2"
   },
   "overrides": {
     "gcp-metadata": "8.1.2"

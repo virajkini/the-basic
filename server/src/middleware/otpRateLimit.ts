@@ -1,13 +1,15 @@
 /**
  * OTP Rate Limiting Middleware
  *
- * Limits are keyed on the phone number only. They used to be keyed on IP + phone with the IP
- * read from X-Forwarded-For, which the client controls: a new fake IP per request reset the
- * count, allowing unlimited SMS to one number and unlimited OTP guesses.
+ * Per-phone limits stop repeated SMS to one number and OTP guessing. They used to be keyed on
+ * IP + phone with the IP read from the left of X-Forwarded-For, which the client controls: a new
+ * fake IP per request reset the count. The per-IP send limit (otpIpRateLimiter) reads the IP
+ * App Runner appended instead (see clientIp.ts), which the caller can't fake.
  */
 
 import { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
+import { getClientIp, ipRateLimitKey } from './clientIp.js';
 
 // In-memory store for rate limiting
 // For production with multiple servers, consider using Redis
@@ -70,6 +72,7 @@ export const otpRateLimiter = (req: Request, res: Response, next: NextFunction) 
 
   // Check if limit exceeded
   if (entry.count >= MAX_ATTEMPTS) {
+    res.locals.otpBlockedBy = 'phone';
     const timeLeft = Math.ceil((entry.resetTime - now) / 1000 / 60);
     return res.status(429).json({
       error: 'Too many OTP requests',
@@ -88,6 +91,30 @@ export const otpRateLimiter = (req: Request, res: Response, next: NextFunction) 
 
   next();
 };
+
+/**
+ * Send / resend limit per caller IP: 8 OTPs per hour across all phone numbers, so one caller
+ * can't cycle through many numbers (the per-phone limit above doesn't stop that).
+ * The IP comes from getClientIp (App Runner's own X-Forwarded-For entry, not one the caller
+ * can fake). When no public IP is found (local development) the limit is skipped.
+ */
+export const otpIpRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // We read X-Forwarded-For ourselves in getClientIp; turn off the library's warning about it.
+  validate: { xForwardedForHeader: false },
+  skip: (req: Request) => getClientIp(req) === null,
+  keyGenerator: (req: Request) => `send-ip:${ipRateLimitKey(getClientIp(req) as string)}`,
+  handler: (_req: Request, res: Response) => {
+    res.locals.otpBlockedBy = 'ip';
+    res.status(429).json({
+      error: 'Too many OTP requests',
+      message: 'Too many OTP requests from your network. Please try again in an hour.',
+    });
+  },
+});
 
 /**
  * Verify limit: 10 attempts per phone number per 15 minutes, whatever the caller's IP.

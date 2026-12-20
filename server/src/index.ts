@@ -15,6 +15,7 @@ import adminRoutes from './routes/admin.js';
 import kundaliRoutes from './routes/kundali.js';
 import { authenticateToken } from './middleware/auth.js';
 import { initializeFCM } from './services/fcmService.js';
+import { shutdownAnalytics } from './services/analytics.js';
 
 initializeFCM();
 
@@ -151,3 +152,8 @@ const server = app.listen(PORT, () => {
 // Enable HTTP keep-alive for better connection reuse
 server.keepAliveTimeout = 65000; // 65 seconds
 server.headersTimeout = 66000; // 66 seconds (must be > keepAliveTimeout)
+
+// App Runner sends SIGTERM on deploys: send queued analytics before exiting.
+process.on('SIGTERM', () => {
+  shutdownAnalytics().finally(() => server.close(() => process.exit(0)));
+});
