@@ -753,7 +753,6 @@ export default function ProfilePage() {
 
       setUploadProgress(100)
 
-      posthog.identify(user.userId, { phone: user.phone })
       posthog.capture(existingProfile ? 'profile_updated' : 'profile_created', {
         gender: formData.gender,
         native_place: formData.nativePlace,

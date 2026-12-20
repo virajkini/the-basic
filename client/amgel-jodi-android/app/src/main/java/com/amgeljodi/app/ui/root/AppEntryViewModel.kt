@@ -245,15 +245,8 @@ class AppEntryViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (val result = authRepository.verifyOtpAndCreateSession(formatPhone(state.phone, state.selectedCountry), state.otp)) {
                 is AuthActionResult.Success -> {
-                    val phone = formatPhone(state.phone, state.selectedCountry)
-                    PostHog.identify(
-                        distinctId = phone,
-                        userProperties = mapOf(
-                            "phone" to phone,
-                            "country_code" to state.selectedCountry.code
-                        ),
-                        userPropertiesSetOnce = mapOf("first_login_date" to System.currentTimeMillis())
-                    )
+                    // No PostHog.identify here: the phone number must never be used as an
+                    // analytics id or property. The WebView identifies users by userId.
                     PostHog.capture(
                         event = "login_completed",
                         properties = mapOf("country_code" to state.selectedCountry.code)
