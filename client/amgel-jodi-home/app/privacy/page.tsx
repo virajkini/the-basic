@@ -101,7 +101,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li><strong>Hosting and storage</strong> (Amazon Web Services, MongoDB Atlas): to store your profile, photos and account data securely.</li>
                 <li><strong>SMS</strong> (MSG91): to send one-time passwords (OTP) to your phone number when you log in.</li>
-                <li><strong>WhatsApp</strong> (Meta Platforms, through the WhatsApp Business Platform): to send you reminders about pending connection requests and account updates, if you have agreed to receive them. Meta receives your phone number and the content of these messages.</li>
+                <li><strong>WhatsApp</strong> (Meta Platforms, through the WhatsApp Business Platform): to send you reminders about pending connection requests and account updates. Meta receives your phone number and the content of these messages.</li>
                 <li><strong>Push notifications</strong> (Google Firebase Cloud Messaging): to deliver notifications to the Amgel Jodi app.</li>
                 <li><strong>Product analytics and security monitoring</strong> (PostHog): to understand how the platform is used so we can improve it. When someone requests a login OTP, we also record the phone number entered and the IP address of the request, to detect and block misuse of our login.</li>
                 <li><strong>Kundali matching</strong> (astrology and map services): to calculate horoscope compatibility from the birth details you choose to provide.</li>
@@ -114,7 +114,7 @@ export default function PrivacyPolicy() {
             <section className="mb-10">
               <h2 className="text-2xl font-bold text-myColor-900 mb-4">4A. WhatsApp and SMS Messages</h2>
               <p className="mb-4">
-                If you agree, we will send WhatsApp messages to the phone number on your account. These messages are about your use of Amgel Jodi, for example reminders that a connection request is waiting for your reply, or a notice that a request has closed. They may include the first name, age and city of the member who sent the request, and buttons to view, accept or decline it.
+                When you create an account, you agree that we may send WhatsApp messages to the phone number on your account. These messages are about your use of Amgel Jodi, for example reminders that a connection request is waiting for your reply, or a notice that a request has closed. They may include the first name, age and city of the member who sent the request, and buttons to view, accept or decline it.
               </p>
               <p className="mb-4">
                 We do not send promotional or advertising messages on WhatsApp. Messages come from Amgel Jodi&apos;s official WhatsApp Business number, shown with the name &quot;Amgel Jodi&quot;.

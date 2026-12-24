@@ -114,7 +114,7 @@ export default function TermsOfService() {
                 By creating an account, you agree that we may contact you about your account and your use of Amgel Jodi through the app, push notifications, SMS and phone calls, for example to send login codes and to verify your profile.
               </p>
               <p className="mb-4">
-                If you opt in, we will also send WhatsApp messages from Amgel Jodi&apos;s official WhatsApp Business number about connection requests and your account. We do not send promotional messages on WhatsApp.
+                By creating an account, you also agree to get WhatsApp messages from Amgel Jodi&apos;s official WhatsApp Business number about interest requests and your account. We do not send promotional messages on WhatsApp.
               </p>
               <p>
                 You can stop WhatsApp messages at any time by replying <strong>STOP</strong>, by changing your notification settings, or by contacting us. See our <a href="/privacy" className="text-myColor-600 hover:text-myColor-800 underline">Privacy Policy</a> for details of the service providers we use to send these messages.

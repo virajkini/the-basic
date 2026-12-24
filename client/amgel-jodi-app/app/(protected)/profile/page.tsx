@@ -1645,6 +1645,7 @@ export default function ProfilePage() {
                       <a href={`${HOME_URL}/privacy`} target="_blank" rel="noopener noreferrer" className="text-myColor-600 underline font-medium">
                         Privacy Policy
                       </a>
+                      , and to get important updates through WhatsApp.
                     </span>
                   </label>
                   {fieldErrors.terms && (
