@@ -25,7 +25,7 @@ export default function PrivacyPolicy() {
             <section className="mb-10">
               <h2 className="text-2xl font-bold text-myColor-900 mb-4">1. Introduction</h2>
               <p className="mb-4">
-                Welcome to Amgel Jodi (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy and ensuring the security of your personal information. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our GSB Konkani matrimony platform.
+                Welcome to Amgel Jodi. Amgel Jodi is owned and operated by JUST LIFE THINGS, a sole proprietorship registered in India (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy and ensuring the security of your personal information. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our GSB Konkani matrimony platform.
               </p>
               <p>
                 By using Amgel Jodi, you agree to the collection and use of information in accordance with this policy.
@@ -188,7 +188,8 @@ export default function PrivacyPolicy() {
               </p>
               <div className="bg-myColor-50 rounded-xl p-6">
                 <p className="mb-2"><strong>Email:</strong> amgeljodi26@gmail.com</p>
-                <p className="mb-2"><strong>Address:</strong> Amgel Jodi, India</p>
+                <p className="mb-2"><strong>Operated by:</strong> JUST LIFE THINGS</p>
+                <p className="mb-2"><strong>Address:</strong> Karnataka, India</p>
               </div>
             </section>
           </div>
