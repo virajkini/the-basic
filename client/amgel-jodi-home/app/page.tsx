@@ -856,9 +856,10 @@ export default function Home() {
 
           {/* Bottom */}
           <div className="mt-16 pt-8 border-t border-myColor-800 flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-myColor-500 text-sm">
-              &copy; {new Date().getFullYear()} Amgel Jodi. Made with love for our community.
-            </p>
+            <div className="text-myColor-500 text-sm text-center md:text-left space-y-1">
+              <p>&copy; {new Date().getFullYear()} Amgel Jodi. Made with love for our community.</p>
+              <p>Amgel Jodi is owned and operated by JUST LIFE THINGS (Udyam: UDYAM-KR-03-0651565).</p>
+            </div>
 
             {/* Social Icons */}
             <div className="flex gap-3">
