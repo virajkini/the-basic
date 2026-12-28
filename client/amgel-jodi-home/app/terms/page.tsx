@@ -28,7 +28,7 @@ export default function TermsOfService() {
                 Welcome to Amgel Jodi. By accessing or using our matrimony platform, you agree to be bound by these Terms of Service (&quot;Terms&quot;). If you do not agree to these Terms, please do not use our services.
               </p>
               <p>
-                Amgel Jodi is owned and operated by JUST LIFE THINGS, a sole proprietorship registered in India (Udyam: UDYAM-KR-03-0651565). In these Terms, &quot;Amgel Jodi&quot;, &quot;we&quot; and &quot;us&quot; mean JUST LIFE THINGS. These Terms constitute a legally binding agreement between you and JUST LIFE THINGS regarding your use of our platform for matrimonial purposes within the GSB Konkani community.
+                Amgel Jodi is owned and operated by JUST LIFE THINGS, a sole proprietorship registered in India. In these Terms, &quot;Amgel Jodi&quot;, &quot;we&quot; and &quot;us&quot; mean JUST LIFE THINGS. These Terms constitute a legally binding agreement between you and JUST LIFE THINGS regarding your use of our platform for matrimonial purposes within the GSB Konkani community.
               </p>
             </section>
 
@@ -186,7 +186,7 @@ export default function TermsOfService() {
               </p>
               <div className="bg-myColor-50 rounded-xl p-6">
                 <p className="mb-2"><strong>Email:</strong> amgeljodi26@gmail.com</p>
-                <p className="mb-2"><strong>Operated by:</strong> JUST LIFE THINGS (Udyam: UDYAM-KR-03-0651565)</p>
+                <p className="mb-2"><strong>Operated by:</strong> JUST LIFE THINGS</p>
                 <p className="mb-2"><strong>Address:</strong> Karnataka, India</p>
               </div>
             </section>
