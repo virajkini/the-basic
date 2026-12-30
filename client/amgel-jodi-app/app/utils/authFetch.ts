@@ -1,3 +1,5 @@
+import { safeReturnPath } from '../../lib/returnPath'
+
 const HOME_URL = process.env.NEXT_PUBLIC_HOME_URL || 'http://localhost:3000'
 
 // Track if we're already redirecting to prevent multiple redirects
@@ -44,8 +46,10 @@ function handleAuthFailure() {
   isRedirecting = true
 
   // Small delay to allow any pending state updates
+  // Come back to this page after logging in again
+  const returnPath = safeReturnPath(`${window.location.pathname}${window.location.search}`)
   setTimeout(() => {
-    window.location.href = HOME_URL
+    window.location.href = returnPath ? `${HOME_URL}/?next=${encodeURIComponent(returnPath)}` : HOME_URL
   }, 100)
 }
 

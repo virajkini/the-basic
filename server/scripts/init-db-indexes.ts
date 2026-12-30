@@ -213,6 +213,14 @@ async function createIndexes() {
     );
     console.log('  ✓ Created index: subject + createdAt');
 
+    console.log('\nCreating indexes for reminder_links collection...');
+    const reminderLinksCollection = db.collection('reminder_links');
+    await reminderLinksCollection.createIndex(
+      { recipientUserId: 1, createdAt: -1 },
+      { name: 'reminder_link_recipient_created_at' }
+    );
+    console.log('  ✓ Created index: recipientUserId + createdAt');
+
     console.log('\n✅ All indexes created successfully!');
   } catch (error) {
     console.error('Error creating indexes:', error);
