@@ -9,7 +9,7 @@ import ProtectedMain from '../../components/tabs/ProtectedMain'
 import NotificationPermissionBanner from '../../components/NotificationPermissionBanner'
 import AppUpdateBanner from '../../components/AppUpdateBanner'
 import AppUpdatePrompt from '../../components/AppUpdatePrompt'
-import { RETURN_PATH_HEADER, safeReturnPath } from '../../lib/returnPath'
+import { RETURN_PATH_HEADER, safeReturnPath, homeLoginUrl } from '../../lib/returnPath'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,7 +50,7 @@ export default async function ProtectedLayout({
   if (!user || !user.loggedIn) {
     // Send them to login, and back to this page afterwards (e.g. a WhatsApp reminder link).
     const returnPath = safeReturnPath(headers().get(RETURN_PATH_HEADER))
-    redirect(returnPath ? `${HOME_URL}/?next=${encodeURIComponent(returnPath)}` : HOME_URL)
+    redirect(homeLoginUrl(HOME_URL, returnPath))
   }
 
   return (

@@ -35,3 +35,12 @@ export function safeReturnPath(value: string | null | undefined): string | null 
 
   return `${url.pathname}${url.search}`
 }
+
+/**
+ * The home-site URL a logged-out user is sent to, carrying `next` when there is a safe return path.
+ * Works whether NEXT_PUBLIC_HOME_URL ends in "/" or not (prod's does: "https://amgeljodi.com/").
+ */
+export function homeLoginUrl(homeUrl: string, returnPath: string | null): string {
+  const base = homeUrl.replace(/\/+$/, '')
+  return returnPath ? `${base}/?next=${encodeURIComponent(returnPath)}` : `${base}/`
+}
