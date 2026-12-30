@@ -73,8 +73,12 @@ export async function sendRequest(
     if (existingConnection.status === ConnectionStatus.ACCEPTED) {
       throw new Error('You are already connected with this user');
     }
-    if (existingConnection.status === ConnectionStatus.REJECTED) {
-      // Allow re-sending if previously rejected - update the existing record
+    if (
+      existingConnection.status === ConnectionStatus.REJECTED ||
+      existingConnection.status === ConnectionStatus.EXPIRED
+    ) {
+      // Allow re-sending after a rejection or expiry: the record starts over as a new request,
+      // so createdAt restarts (the reminder job counts days from it) and old reminders are cleared.
       const now = new Date();
       await collection.updateOne(
         { _id: existingConnection._id },
@@ -83,15 +87,19 @@ export async function sendRequest(
             fromUserId,
             toUserId,
             status: ConnectionStatus.PENDING,
+            createdAt: now,
             updatedAt: now,
           },
+          $unset: { reminders: '', expiredAt: '' },
         }
       );
+      const { reminders: _reminders, expiredAt: _expiredAt, ...rest } = existingConnection;
       return {
-        ...existingConnection,
+        ...rest,
         fromUserId,
         toUserId,
         status: ConnectionStatus.PENDING,
+        createdAt: now,
         updatedAt: now,
       };
     }

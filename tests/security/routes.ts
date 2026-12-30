@@ -84,6 +84,8 @@ export const ROUTES: RouteDef[] = [
   { method: 'DELETE', path: '/admin/users/:userId' },
   { method: 'POST', path: '/admin/notifications/send' },
   { method: 'POST', path: '/admin/notifications/broadcast' },
+  { method: 'GET', path: '/admin/jobs/request-reminders' },
+  { method: 'PATCH', path: '/admin/jobs/request-reminders' },
   { method: 'GET', path: '/contact/admin/messages/:id' },
   { method: 'PATCH', path: '/contact/admin/messages/:id/status' },
   { method: 'DELETE', path: '/contact/admin/messages/:id' },

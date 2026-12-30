@@ -7,7 +7,7 @@ import { authFetch } from '../app/utils/authFetch'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api'
 
-type ConnectionStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | null
+type ConnectionStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | null
 
 interface ConnectionState {
   status: ConnectionStatus

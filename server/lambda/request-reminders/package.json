@@ -1,0 +1,9 @@
+{
+  "name": "request-reminders",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "index.js",
+  "dependencies": {
+    "mongodb": "^7.0.0"
+  }
+}

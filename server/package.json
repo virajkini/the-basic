@@ -11,6 +11,8 @@
     "seed:stage": "APP_ENV=stage tsx scripts/seed-stage-data.ts",
     "test:insert-data": "tsx scripts/insert-sample-data.ts",
     "compute:base-score": "node lambda/compute-base-score/run-local.js",
+    "reminders:dry": "DRY_RUN=true node lambda/request-reminders/run-local.js",
+    "reminders:run": "node lambda/request-reminders/run-local.js",
     "migrate:photo-keys": "tsx scripts/migratePhotoKeys.ts",
     "migrate:photo-keys:stage": "APP_ENV=stage tsx scripts/migratePhotoKeys.ts",
     "migrate:photo-keys:dry": "DRY_RUN=1 tsx scripts/migratePhotoKeys.ts",

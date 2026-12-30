@@ -11,6 +11,9 @@
  * Reply payloads:
  *  - template quick replies (set by the reminder job): `stop`, `accept:<code>`, `decline:<code>`
  *  - our confirm buttons: `yes_accept:<code>`, `yes_decline:<code>`, `cancel`
+ *
+ * Admin commands, only from ADMIN_WHATSAPP_NUMBER: SKIP JOB / RESUME JOB switch the nightly
+ * reminder job off and on (the same switch as the admin panel).
  */
 import { createHmac, timingSafeEqual } from 'crypto';
 import { findUserByPhone, setWhatsAppOptOut, setWhatsAppUnreachable } from '../userManager.js';
@@ -23,6 +26,8 @@ import { calculateAge } from '../../models/profile.js';
 import { sendText, sendButtons } from './client.js';
 import type { ReminderMessageStatus } from '../../models/reminderLink.js';
 import type { User } from '../../models/user.js';
+import { setJobPaused } from '../jobControlManager.js';
+import { REQUEST_REMINDERS_JOB } from '../../models/jobControl.js';
 
 const APP_URL = 'https://app.amgeljodi.com';
 
@@ -41,10 +46,13 @@ export const WA_COPY = {
   linkInvalid: `This request can't be answered from WhatsApp anymore. Please open Amgel Jodi: ${APP_URL}/connections`,
   unverified: `Your profile needs to be verified before you can answer requests. Please open Amgel Jodi: ${APP_URL}/connections`,
   memberUnavailable: 'This member is no longer available, so the request was not accepted.',
+  jobPaused: 'Reminder job paused. No reminders or reports will go out until you reply RESUME JOB.',
+  jobResumed: 'Reminder job resumed. It runs again tonight at 7:30 PM.',
 };
 
 const STOP_WORDS = new Set(['STOP', 'STOP UPDATES', 'UNSUBSCRIBE']);
 const START_WORDS = new Set(['START', 'START UPDATES', 'SUBSCRIBE']);
+const ADMIN_COMMANDS = new Map<string, boolean>([['SKIP JOB', true], ['RESUME JOB', false]]); // command → paused
 
 // ---------------------------------------------------------------------------
 // Signature
@@ -132,6 +140,7 @@ async function handleStatus(s: WaStatus): Promise<void> {
 
 async function handleMessage(m: WaMessage): Promise<void> {
   if (!m?.from || !/^\d{8,15}$/.test(m.from)) return;
+  if (await handleAdminCommand(m)) return;
   const user = await findUserByPhone(m.from);
   if (!user) return; // not one of our members: say nothing
 
@@ -158,6 +167,17 @@ async function handleMessage(m: WaMessage): Promise<void> {
   if (kind === 'yes_accept' || kind === 'yes_decline') {
     return applyResponse(user, m.from, kind === 'yes_accept' ? 'accept' : 'reject', code);
   }
+}
+
+/** SKIP JOB / RESUME JOB from the admin's number. Returns true when the message was a command. */
+async function handleAdminCommand(m: WaMessage): Promise<boolean> {
+  const admin = (process.env.ADMIN_WHATSAPP_NUMBER || '').trim();
+  if (!admin || m.from !== admin || m.type !== 'text') return false;
+  const paused = ADMIN_COMMANDS.get(normalize(m.text?.body));
+  if (paused === undefined) return false;
+  await setJobPaused(REQUEST_REMINDERS_JOB, paused, 'whatsapp');
+  await sendText(m.from, paused ? WA_COPY.jobPaused : WA_COPY.jobResumed);
+  return true;
 }
 
 /** The id behind a tapped button, from a template quick reply or one of our buttons. */

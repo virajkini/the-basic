@@ -5,6 +5,7 @@ import { authFetch } from '../../utils/authFetch'
 import OnboardingTab from './OnboardingTab'
 import ImageUploadTab from './ImageUploadTab'
 import NotificationSender from '../../../components/admin/NotificationSender'
+import ReminderJobSwitch from '../../../components/admin/ReminderJobSwitch'
 import VerificationStatusSelect from '../../../components/admin/VerificationStatusSelect'
 import VerificationStatusFilter, { type VerificationFilterValue } from '../../../components/admin/VerificationStatusFilter'
 import LoadMoreButton from '../../../components/admin/LoadMoreButton'
@@ -48,7 +49,7 @@ interface MessageCounts {
   closed: number
 }
 
-type Tab = 'profiles' | 'messages' | 'onboarding' | 'imageUpload' | 'notifications'
+type Tab = 'profiles' | 'messages' | 'onboarding' | 'imageUpload' | 'notifications' | 'jobs'
 
 export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<Tab>('profiles')
@@ -375,6 +376,7 @@ export default function AdminPage() {
     { key: 'messages', label: 'Messages', badge: messageCounts?.new, show: true },
     { key: 'onboarding', label: 'Onboarding', show: true },
     { key: 'notifications', label: 'Notifications', show: true },
+    { key: 'jobs', label: 'Jobs', show: true },
     { key: 'imageUpload', label: 'Image Upload', show: isLocalhost },
   ]
 
@@ -571,6 +573,8 @@ export default function AdminPage() {
       {activeTab === 'imageUpload' && isLocalhost && <ImageUploadTab />}
 
       {activeTab === 'notifications' && <NotificationSender />}
+
+      {activeTab === 'jobs' && <ReminderJobSwitch />}
 
       {/* Messages Tab */}
       {activeTab === 'messages' && (

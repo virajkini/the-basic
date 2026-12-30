@@ -99,6 +99,13 @@ async function createIndexes() {
       console.log('  ○ Index already exists: sent_requests');
     }
 
+    // request-reminders job: pending requests by age
+    if (await safeCreateIndex(connectionsCollection, { status: 1, createdAt: 1 }, 'status_created_at')) {
+      console.log('  ✓ Created index: status + createdAt (reminder job)');
+    } else {
+      console.log('  ○ Index already exists: status_created_at');
+    }
+
     // Create notifications collection indexes
     console.log('\nCreating indexes for notifications collection...');
     const notificationsCollection = db.collection('notifications');
@@ -225,6 +232,8 @@ async function createIndexes() {
       { name: 'reminder_link_wamid', unique: true, partialFilterExpression: { wamid: { $type: 'string' } } }
     );
     console.log('  ✓ Created index: wamid (unique, when set)');
+    await reminderLinksCollection.createIndex({ sentAt: 1 }, { name: 'reminder_link_sent_at', sparse: true });
+    console.log('  ✓ Created index: sentAt (job report counts)');
 
     console.log('\n✅ All indexes created successfully!');
   } catch (error) {
