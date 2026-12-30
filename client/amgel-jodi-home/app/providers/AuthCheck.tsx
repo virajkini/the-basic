@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation'
 import { safeReturnPath } from '../lib/returnPath'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api'
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3002'
+// Without a trailing slash, so APP_URL + next never becomes "…com//connections".
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3002').replace(/\/+$/, '')
 
 /**
  * The app page to open after login. The protected app sends logged-out users

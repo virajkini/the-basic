@@ -1,4 +1,4 @@
-import { safeReturnPath } from '../../lib/returnPath'
+import { safeReturnPath, homeLoginUrl } from '../../lib/returnPath'
 
 const HOME_URL = process.env.NEXT_PUBLIC_HOME_URL || 'http://localhost:3000'
 
@@ -49,7 +49,7 @@ function handleAuthFailure() {
   // Come back to this page after logging in again
   const returnPath = safeReturnPath(`${window.location.pathname}${window.location.search}`)
   setTimeout(() => {
-    window.location.href = returnPath ? `${HOME_URL}/?next=${encodeURIComponent(returnPath)}` : HOME_URL
+    window.location.href = homeLoginUrl(HOME_URL, returnPath)
   }, 100)
 }
 
