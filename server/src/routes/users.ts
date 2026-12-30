@@ -1,5 +1,5 @@
 import express from 'express';
-import { findUserByPhone, findUserById, setWhatsAppOptOut } from '../services/userManager.js';
+import { findUserByPhone, findUserById } from '../services/userManager.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { verifyUserOwnership, verifyUserIdMatch, verifyPhoneMatch } from '../middleware/verifyOwnership.js';
 import { deleteAllUserConnections } from '../services/connectionManager.js';
@@ -8,43 +8,6 @@ import { deleteAllUserNotifications } from '../services/notificationManager.js';
 import { deleteAllUserFiles } from '../services/fileManager.js';
 
 const router = express.Router();
-
-/**
- * GET /api/users/me/whatsapp
- * The caller's WhatsApp update setting (Settings page).
- */
-router.get('/me/whatsapp', authenticateToken, async (req, res) => {
-  try {
-    const user = await findUserById(req.user!.userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    res.status(200).json({
-      enabled: user.whatsapp?.optedOut !== true,
-      hasPhone: Boolean(user.phone),
-      unreachable: user.whatsapp?.unreachable === true,
-    });
-  } catch (error) {
-    console.error('Error reading WhatsApp setting:', error);
-    res.status(500).json({ error: 'Failed to read WhatsApp setting' });
-  }
-});
-
-/**
- * PUT /api/users/me/whatsapp
- * Body: { enabled: boolean }. Turns WhatsApp updates on or off for the caller.
- */
-router.put('/me/whatsapp', authenticateToken, async (req, res) => {
-  const { enabled } = req.body ?? {};
-  if (typeof enabled !== 'boolean') {
-    return res.status(400).json({ error: 'enabled must be true or false' });
-  }
-  try {
-    await setWhatsAppOptOut(req.user!.userId, !enabled, 'settings');
-    res.status(200).json({ enabled });
-  } catch (error) {
-    console.error('Error saving WhatsApp setting:', error);
-    res.status(500).json({ error: 'Failed to save WhatsApp setting' });
-  }
-});
 
 /**
  * GET /api/users/phone/:phone

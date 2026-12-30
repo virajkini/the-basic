@@ -12,9 +12,8 @@ export interface User {
  * Absent = opted in: agreeing to the terms at sign-up covers WhatsApp updates.
  */
 export interface UserWhatsApp {
-  optedOut?: boolean;        // true after "Stop updates" / STOP, or the Settings toggle
+  optedOut?: boolean;        // true after "Stop updates" / STOP; START clears it
   optedOutAt?: Date;
-  optOutSource?: 'whatsapp' | 'settings';
   unreachable?: boolean;     // Meta reported the number can't receive WhatsApp messages
   unreachableAt?: Date;
 }

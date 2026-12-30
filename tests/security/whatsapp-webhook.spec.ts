@@ -1,5 +1,5 @@
 /**
- * /api/whatsapp/webhook — Meta's WhatsApp Cloud API webhook, plus the Settings toggle API.
+ * /api/whatsapp/webhook — Meta's WhatsApp Cloud API webhook.
  *
  * The URL is public, so the tests check that only correctly signed events (HMAC-SHA256 of the
  * raw body with the app secret, like Meta signs them) change anything, and that every action
@@ -16,7 +16,7 @@ import { env } from '../lib/env.js';
 import { createFreshUser, type FreshUser } from '../lib/fresh.js';
 import {
   createReminderLink, getReminderLink, createPendingRequest, getConnectionStatus,
-  getUser, setUserWhatsApp, countNotifications,
+  getUser, countNotifications,
 } from '../lib/db.js';
 
 const WEBHOOK = `${env.apiUrl}/whatsapp/webhook`;
@@ -160,7 +160,6 @@ test.describe('Webhook: Stop updates / STOP / START', () => {
     await postOk(request, textFrom(user.phone, '  stop. '));
     let u = await getUser(user.userId);
     expect(u?.whatsapp?.optedOut).toBe(true);
-    expect(u?.whatsapp?.optOutSource).toBe('whatsapp');
     const firstAt = u?.whatsapp?.optedOutAt;
 
     await postOk(request, textFrom(user.phone, 'STOP'));
@@ -300,41 +299,5 @@ test.describe('Webhook: delivery statuses', () => {
     await postOk(request, statusEvent(wamid, 'failed', user.phone, 131047));
     await postOk(request, statusEvent(msgId(), 'failed', user.phone, 131026));
     expect((await getUser(user.userId))?.whatsapp?.unreachable).toBeFalsy();
-  });
-});
-
-test.describe('Settings API: WhatsApp updates on/off', () => {
-  test('default on; turning off and on again is saved on the account', async ({ api }) => {
-    const user = await createFreshUser({ photos: 0, status: 'verified' });
-    const me = api.withToken(user.token());
-
-    let res = await me.get('/users/me/whatsapp');
-    expect(res.status()).toBe(200);
-    expect(await res.json()).toEqual({ enabled: true, hasPhone: true, unreachable: false });
-
-    res = await me.put('/users/me/whatsapp', { enabled: false });
-    expect(res.status()).toBe(200);
-    let u = await getUser(user.userId);
-    expect(u?.whatsapp?.optedOut).toBe(true);
-    expect(u?.whatsapp?.optOutSource).toBe('settings');
-    expect((await (await me.get('/users/me/whatsapp')).json()).enabled).toBe(false);
-
-    res = await me.put('/users/me/whatsapp', { enabled: true });
-    expect(res.status()).toBe(200);
-    u = await getUser(user.userId);
-    expect(u?.whatsapp?.optedOut).toBe(false);
-  });
-
-  test('bad values are rejected; each user only changes their own setting', async ({ api }) => {
-    const a = await createFreshUser({ photos: 0, status: 'verified' });
-    const b = await createFreshUser({ photos: 0, status: 'verified' });
-    await setUserWhatsApp(b.userId, null);
-    for (const body of [{ enabled: 'no' }, { enabled: 0 }, {}, { enabled: false, userId: b.userId }]) {
-      const res = await api.withToken(a.token()).put('/users/me/whatsapp', body);
-      if ('userId' in body) expect(res.status()).toBe(200);
-      else expect(res.status(), JSON.stringify(body)).toBe(400);
-    }
-    expect((await getUser(b.userId))?.whatsapp, "b's setting untouched").toBeUndefined();
-    expect((await getUser(a.userId))?.whatsapp?.optedOut).toBe(true);
   });
 });
