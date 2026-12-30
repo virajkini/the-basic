@@ -66,3 +66,33 @@ export async function setFavorites(userId: string, favoriteUserIds: string[]): P
   const db = await stageDb();
   await db.collection('profiles').updateOne({ _id: userId as any }, { $set: { favoriteUserIds } });
 }
+
+/**
+ * Insert a reminder link code (the `r` in /connections?r=<code>) straight into stage,
+ * the way the reminder job will. Returns the code.
+ */
+export async function createReminderLink(opts: {
+  recipientUserId: string;
+  targetProfileId?: string;
+  template?: string;
+  expired?: boolean;
+}): Promise<string> {
+  const db = await stageDb();
+  const code = `T${Math.random().toString(36).slice(2, 11)}`.replace(/[^A-Za-z0-9]/g, 'x');
+  const now = Date.now();
+  await db.collection('reminder_links').insertOne({
+    _id: code as any,
+    recipientUserId: opts.recipientUserId,
+    ...(opts.targetProfileId ? { targetProfileId: opts.targetProfileId } : {}),
+    template: opts.template ?? 'request_reminder_single',
+    createdAt: new Date(now - 60_000),
+    expiresAt: new Date(opts.expired ? now - 1_000 : now + 7 * 24 * 60 * 60 * 1000),
+    createdByTests: true,
+  });
+  return code;
+}
+
+export async function getReminderLink(code: string): Promise<Record<string, any> | null> {
+  const db = await stageDb();
+  return db.collection('reminder_links').findOne({ _id: code as any });
+}

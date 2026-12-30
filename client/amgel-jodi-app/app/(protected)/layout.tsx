@@ -1,13 +1,15 @@
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { AuthProvider } from '../context/AuthContext'
 import { DiscoverSearchProvider } from '../../context/DiscoverSearchContext'
+import { ToastProvider } from '../../context/ToastContext'
 import Header from '../../components/Header'
 import BottomNav from '../../components/BottomNav'
 import ProtectedMain from '../../components/tabs/ProtectedMain'
 import NotificationPermissionBanner from '../../components/NotificationPermissionBanner'
 import AppUpdateBanner from '../../components/AppUpdateBanner'
 import AppUpdatePrompt from '../../components/AppUpdatePrompt'
+import { RETURN_PATH_HEADER, safeReturnPath } from '../../lib/returnPath'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,12 +48,15 @@ export default async function ProtectedLayout({
   const user = await getUser()
 
   if (!user || !user.loggedIn) {
-    redirect(HOME_URL)
+    // Send them to login, and back to this page afterwards (e.g. a WhatsApp reminder link).
+    const returnPath = safeReturnPath(headers().get(RETURN_PATH_HEADER))
+    redirect(returnPath ? `${HOME_URL}/?next=${encodeURIComponent(returnPath)}` : HOME_URL)
   }
 
   return (
     <AuthProvider user={user.user}>
       <DiscoverSearchProvider>
+        <ToastProvider>
         <div className="h-dvh flex flex-col">
           <Header />
           <AppUpdateBanner />
@@ -64,6 +69,7 @@ export default async function ProtectedLayout({
           <BottomNav />
         </div>
         <AppUpdatePrompt />
+        </ToastProvider>
       </DiscoverSearchProvider>
     </AuthProvider>
   )

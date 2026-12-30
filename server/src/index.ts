@@ -13,6 +13,7 @@ import connectionRoutes from './routes/connections.js';
 import notificationRoutes from './routes/notifications.js';
 import adminRoutes from './routes/admin.js';
 import kundaliRoutes from './routes/kundali.js';
+import linkRoutes from './routes/links.js';
 import { authenticateToken } from './middleware/auth.js';
 import { initializeFCM } from './services/fcmService.js';
 import { shutdownAnalytics } from './services/analytics.js';
@@ -126,6 +127,9 @@ app.use('/api/admin', adminRoutes);
 
 // Kundali compatibility routes (protected — auth enforced globally below)
 app.use('/api/kundali', kundaliRoutes);
+
+// Reminder link codes (`r` in WhatsApp reminder URLs)
+app.use('/api/links', linkRoutes);
 
 // Apply authentication middleware to all other API routes (excluding /api/auth, /api/otp, /api/contact POST, and /health)
 app.use((req, res, next) => {

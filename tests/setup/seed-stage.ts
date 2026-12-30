@@ -178,7 +178,7 @@ async function main() {
   const today = now.toISOString().split('T')[0];
 
   console.log(`Wiping stage collections in ${db.databaseName} ...`);
-  for (const c of ['users', 'profiles', 'connections', 'notifications', 'connection_quotas', 'kundali_matches', 'contact_messages']) {
+  for (const c of ['users', 'profiles', 'connections', 'notifications', 'connection_quotas', 'kundali_matches', 'contact_messages', 'reminder_links']) {
     const r = await db.collection(c).deleteMany({});
     console.log(`  ${c}: removed ${r.deletedCount}`);
   }

@@ -62,6 +62,8 @@ export const ROUTES: RouteDef[] = [
   { method: 'POST', path: '/notifications/fcm-token' },
   { method: 'GET', path: '/notifications/fcm-token-status' },
   { method: 'GET', path: '/notifications/stream' },
+  // reminder link codes (`r` in WhatsApp reminder URLs)
+  { method: 'GET', path: '/links/Tabcdefgh1' },
   // kundali
   { method: 'GET', path: '/kundali/:userId', verifiedOnly: true },
   // admin (must never work without a cookie, nor for a non-admin)

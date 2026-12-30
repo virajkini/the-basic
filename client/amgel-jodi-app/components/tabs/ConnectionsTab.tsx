@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import posthog from 'posthog-js'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '../../app/context/AuthContext'
+import { useToast } from '../../context/ToastContext'
 import { authFetch } from '../../app/utils/authFetch'
 import { CONNECTIONS_PATH } from '../../lib/tabRoutes'
 import ProfileDetailView from '../ProfileDetailView'
@@ -67,6 +68,13 @@ const CONNECTIONS_COPY = {
     singular: 'profile',
     plural: 'profiles',
   },
+  /** Toasts for reminder links (`?r=<code>` from WhatsApp messages). */
+  reminderLink: {
+    expired: 'This link has expired. Here are your current requests.',
+    invalid: "This link isn't valid for this account.",
+    profileUnavailable: 'This profile is no longer available.',
+    failed: "Couldn't open the link. Here are your requests.",
+  },
 } as const
 
 export default function ConnectionsTab() {
@@ -90,6 +98,62 @@ export default function ConnectionsTab() {
 
   /** Skip duplicate effect runs with the same tab + user (double mount / overlapping updates). */
   const connectionsFetchGuardRef = useRef<string | null>(null)
+
+  const { showToast } = useToast()
+  /** Reminder link code from the URL (`?r=`). Read as a string primitive so other param changes don't retrigger. */
+  const reminderCode = searchParams.get('r')
+  /** Codes already handled in this session, so re-renders and tab switches never resolve one twice. */
+  const handledReminderCodesRef = useRef<Set<string>>(new Set())
+
+  /**
+   * Reminder links: resolve `?r=<code>` and open that profile on top of the list.
+   * Runs in parallel with the list fetch below and never blocks it. The code is
+   * removed from the URL straight away (keeping `tab`), so refresh/back don't reopen it.
+   */
+  useEffect(() => {
+    if (!reminderCode || !user?.userId) return
+    if (handledReminderCodesRef.current.has(reminderCode)) return
+    handledReminderCodesRef.current.add(reminderCode)
+
+    const params = new URLSearchParams(window.location.search)
+    params.delete('r')
+    const rest = params.toString()
+    router.replace(rest ? `${CONNECTIONS_PATH}?${rest}` : CONNECTIONS_PATH, { scroll: false })
+
+    const openFromReminderLink = async () => {
+      try {
+        const res = await authFetch(`${API_BASE}/links/${encodeURIComponent(reminderCode)}`)
+        if (res.status === 410) {
+          showToast(CONNECTIONS_COPY.reminderLink.expired)
+          return
+        }
+        if (res.status === 404) {
+          showToast(CONNECTIONS_COPY.reminderLink.invalid, { tone: 'error' })
+          return
+        }
+        if (!res.ok) {
+          showToast(CONNECTIONS_COPY.reminderLink.failed, { tone: 'error' })
+          return
+        }
+        const data: { targetProfileId: string | null } = await res.json()
+        posthog.capture('reminder_link_opened', { has_target_profile: !!data.targetProfileId })
+        if (!data.targetProfileId) return // multi-request reminder: the Incoming list is the destination
+
+        const profileRes = await authFetch(`${API_BASE}/profiles/view/${encodeURIComponent(data.targetProfileId)}`)
+        if (!profileRes.ok) {
+          showToast(CONNECTIONS_COPY.reminderLink.profileUnavailable, { tone: 'error' })
+          return
+        }
+        const profileData = await profileRes.json()
+        setSelectedProfile({ id: data.targetProfileId, images: profileData.profile?.images || [] })
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Session expired') return
+        showToast(CONNECTIONS_COPY.reminderLink.failed, { tone: 'error' })
+      }
+    }
+
+    openFromReminderLink()
+  }, [reminderCode, user?.userId, router, showToast])
 
   useEffect(() => {
     if (!user?.userId) {
