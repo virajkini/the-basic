@@ -220,6 +220,11 @@ async function createIndexes() {
       { name: 'reminder_link_recipient_created_at' }
     );
     console.log('  ✓ Created index: recipientUserId + createdAt');
+    await reminderLinksCollection.createIndex(
+      { wamid: 1 },
+      { name: 'reminder_link_wamid', unique: true, partialFilterExpression: { wamid: { $type: 'string' } } }
+    );
+    console.log('  ✓ Created index: wamid (unique, when set)');
 
     console.log('\n✅ All indexes created successfully!');
   } catch (error) {

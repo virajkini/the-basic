@@ -11,6 +11,7 @@ import {
   ConnectionNotAllowedError,
 } from '../services/connectionManager.js';
 import { createNotification } from '../services/notificationManager.js';
+import { respondToRequest } from '../services/connectionResponse.js';
 import { readProfile } from '../services/profileManager.js';
 import { reserveCredit, refundCredit, getQuotaStatus } from '../services/quotaManager.js';
 import { ConnectionStatus } from '../models/connection.js';
@@ -170,29 +171,7 @@ router.patch('/:id',
         return res.status(400).json({ error: 'action must be "accept" or "reject"' });
       }
 
-      let connection;
-      let notificationType: NotificationType;
-
-      if (action === 'accept') {
-        connection = await acceptRequest(connectionId, userId);
-        notificationType = NotificationType.REQUEST_ACCEPTED;
-      } else {
-        connection = await rejectRequest(connectionId, userId);
-        notificationType = NotificationType.REQUEST_REJECTED;
-      }
-
-      // Get responder's profile for notification
-      const responderProfile = await readProfile(userId);
-      const responderName = responderProfile?.firstName || undefined;
-
-      // Create notification for the sender (SSE + FCM fired inside createNotification)
-      await createNotification(
-        connection.fromUserId,
-        notificationType,
-        connection._id!.toString(),
-        userId,
-        responderName
-      );
+      const connection = await respondToRequest(connectionId, userId, action);
 
       res.status(200).json({
         success: true,

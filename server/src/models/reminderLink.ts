@@ -13,7 +13,18 @@ export interface ReminderLink {
   createdAt: Date;
   expiresAt: Date;
   clickedAt?: Date;          // first time the recipient opened the link
+
+  // Delivery of the message that carried this link (filled by the reminder job and the webhook).
+  wamid?: string;            // WhatsApp message id returned by the send API
+  status?: ReminderMessageStatus;
+  sentAt?: Date;
+  deliveredAt?: Date;
+  readAt?: Date;
+  failedAt?: Date;
+  failedCode?: number;       // Meta error code, e.g. 131026 = number can't receive WhatsApp
 }
+
+export type ReminderMessageStatus = 'sent' | 'delivered' | 'read' | 'failed';
 
 export const REMINDER_LINKS_COLLECTION = 'reminder_links';
 

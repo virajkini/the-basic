@@ -13,6 +13,9 @@ const SRC = path.join(REPO_ROOT, 'server', 'src');
 const PUBLIC_OK = new Set([
   'auth POST /otp/login', 'auth POST /google', 'auth GET /me', 'auth POST /logout',
   'otp POST /send', 'otp POST /verify', 'otp POST /resend', 'contact POST /',
+  // Meta's webhook: GET needs the verify token, POST needs the X-Hub-Signature-256 HMAC
+  // (security/whatsapp-webhook.spec.ts).
+  'whatsappWebhook GET /', 'whatsappWebhook POST /',
 ]);
 
 async function read(rel: string) {

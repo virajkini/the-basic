@@ -14,6 +14,7 @@ import notificationRoutes from './routes/notifications.js';
 import adminRoutes from './routes/admin.js';
 import kundaliRoutes from './routes/kundali.js';
 import linkRoutes from './routes/links.js';
+import whatsappWebhookRoutes from './routes/whatsappWebhook.js';
 import { authenticateToken } from './middleware/auth.js';
 import { initializeFCM } from './services/fcmService.js';
 import { shutdownAnalytics } from './services/analytics.js';
@@ -86,6 +87,9 @@ app.use(cors({
   preflightContinue: false,
   optionsSuccessStatus: 204
 }));
+// WhatsApp webhook: before the JSON parser, because its signature check needs the raw body.
+app.use('/api/whatsapp/webhook', whatsappWebhookRoutes);
+
 app.use(express.json());
 app.use(cookieParser());
 

@@ -41,6 +41,10 @@ export const env = {
   get mongoUri() { return required('MONGODB_URI'); },
   /** Matches the server: falls back to its hard-coded default when JWT_SECRET is unset (flagged in the report). */
   get jwtSecret() { return process.env.JWT_SECRET || SERVER_DEFAULT_JWT_SECRET; },
+  /** WhatsApp webhook secrets from server/.env, used to sign test events like Meta does. */
+  get waAppSecret() { return process.env.WHATSAPP_APP_SECRET || ''; },
+  get waVerifyToken() { return process.env.WHATSAPP_VERIFY_TOKEN || ''; },
+  get waPhoneNumberId() { return process.env.WHATSAPP_PHONE_NUMBER_ID || ''; },
   jwtSecretIsDefault: !process.env.JWT_SECRET,
   bucket: process.env.S3_BUCKET_NAME || 'amgel-jodi-s3',
   awsRegion: process.env.AWS_REGION || 'ap-south-1',

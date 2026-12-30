@@ -313,6 +313,16 @@ export async function getConnectionBetweenUsers(
   return connection;
 }
 
+/** The pending request from one user to another, if there is one. */
+export async function findPendingRequest(fromUserId: string, toUserId: string): Promise<Connection | null> {
+  const db = await getDatabase();
+  return db.collection<Connection>(COLLECTION_NAME).findOne({
+    fromUserId,
+    toUserId,
+    status: ConnectionStatus.PENDING,
+  });
+}
+
 /**
  * Get a connection by ID
  * @param connectionId - Connection ID
