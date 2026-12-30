@@ -129,24 +129,20 @@ export async function findUserById(userId: string): Promise<User | null> {
 }
 
 /**
- * Turn WhatsApp updates off (optedOut=true) or back on.
+ * Turn WhatsApp updates off (optedOut=true, from Stop updates / STOP) or back on (START).
  * @returns true when the setting actually changed (so a repeated STOP doesn't send a second reply)
  */
-export async function setWhatsAppOptOut(
-  userId: string,
-  optedOut: boolean,
-  source: 'whatsapp' | 'settings'
-): Promise<boolean> {
+export async function setWhatsAppOptOut(userId: string, optedOut: boolean): Promise<boolean> {
   const db = await getDatabase();
   const collection = db.collection<User>('users');
   const result = optedOut
     ? await collection.updateOne(
         { _id: userId as any, 'whatsapp.optedOut': { $ne: true } },
-        { $set: { 'whatsapp.optedOut': true, 'whatsapp.optedOutAt': new Date(), 'whatsapp.optOutSource': source } }
+        { $set: { 'whatsapp.optedOut': true, 'whatsapp.optedOutAt': new Date() } }
       )
     : await collection.updateOne(
         { _id: userId as any, 'whatsapp.optedOut': true },
-        { $set: { 'whatsapp.optedOut': false }, $unset: { 'whatsapp.optedOutAt': '', 'whatsapp.optOutSource': '' } }
+        { $set: { 'whatsapp.optedOut': false }, $unset: { 'whatsapp.optedOutAt': '' } }
       );
   return result.modifiedCount === 1;
 }
