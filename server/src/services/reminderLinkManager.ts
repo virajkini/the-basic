@@ -4,6 +4,7 @@ import {
   ReminderLink,
   REMINDER_LINKS_COLLECTION,
   REMINDER_LINK_TTL_DAYS,
+  ReminderMessageStatus,
 } from '../models/reminderLink.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -78,4 +79,50 @@ export async function resolveReminderLink(code: string, userId: string): Promise
   }
 
   return { status: 'ok', targetProfileId: link.targetProfileId ?? null };
+}
+
+/**
+ * The target profile of a still-valid code, for a WhatsApp reply from the recipient.
+ * Does not count as a click. Returns null for unknown, expired or someone else's codes.
+ */
+export async function findActiveLinkTarget(code: string, userId: string): Promise<string | null> {
+  if (!REMINDER_CODE_PATTERN.test(code)) return null;
+  const db = await getDatabase();
+  const link = await db.collection<ReminderLink>(REMINDER_LINKS_COLLECTION).findOne(
+    { _id: code, recipientUserId: userId },
+    { projection: { targetProfileId: 1, expiresAt: 1 } }
+  );
+  if (!link || !link.targetProfileId || link.expiresAt.getTime() <= Date.now()) return null;
+  return link.targetProfileId;
+}
+
+const STATUS_RANK: Record<ReminderMessageStatus, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
+const STATUS_TIME_FIELD: Record<ReminderMessageStatus, keyof ReminderLink> = {
+  sent: 'sentAt', delivered: 'deliveredAt', read: 'readAt', failed: 'failedAt',
+};
+
+/**
+ * Apply a delivery status from Meta to the reminder message with this wamid.
+ * Statuses only move forward (a late "delivered" never overwrites "read").
+ * @returns the recipient's user ID when a reminder message matched, else null
+ */
+export async function recordMessageStatus(
+  wamid: string,
+  status: ReminderMessageStatus,
+  at: Date,
+  failedCode?: number
+): Promise<string | null> {
+  const db = await getDatabase();
+  const collection = db.collection<ReminderLink>(REMINDER_LINKS_COLLECTION);
+  const lower = (Object.keys(STATUS_RANK) as ReminderMessageStatus[]).filter((s) => STATUS_RANK[s] < STATUS_RANK[status]);
+
+  const set: Partial<ReminderLink> = { status, [STATUS_TIME_FIELD[status]]: at };
+  if (status === 'failed' && failedCode !== undefined) set.failedCode = failedCode;
+
+  await collection.updateOne(
+    { wamid, $or: [{ status: { $exists: false } }, { status: { $in: lower } }] },
+    { $set: set }
+  );
+  const link = await collection.findOne({ wamid }, { projection: { recipientUserId: 1 } });
+  return link?.recipientUserId ?? null;
 }

@@ -76,6 +76,7 @@ export async function createReminderLink(opts: {
   targetProfileId?: string;
   template?: string;
   expired?: boolean;
+  wamid?: string;
 }): Promise<string> {
   const db = await stageDb();
   const code = `T${Math.random().toString(36).slice(2, 11)}`.replace(/[^A-Za-z0-9]/g, 'x');
@@ -87,6 +88,7 @@ export async function createReminderLink(opts: {
     template: opts.template ?? 'request_reminder_single',
     createdAt: new Date(now - 60_000),
     expiresAt: new Date(opts.expired ? now - 1_000 : now + 7 * 24 * 60 * 60 * 1000),
+    ...(opts.wamid ? { wamid: opts.wamid, status: 'sent', sentAt: new Date(now - 30_000) } : {}),
     createdByTests: true,
   });
   return code;
@@ -95,4 +97,38 @@ export async function createReminderLink(opts: {
 export async function getReminderLink(code: string): Promise<Record<string, any> | null> {
   const db = await stageDb();
   return db.collection('reminder_links').findOne({ _id: code as any });
+}
+
+/** A pending request straight in the DB (no credit used): from → to. Returns the connection id. */
+export async function createPendingRequest(fromUserId: string, toUserId: string): Promise<string> {
+  const db = await stageDb();
+  const now = new Date();
+  const res = await db.collection('connections').insertOne({
+    fromUserId, toUserId, status: 'PENDING', createdAt: now, updatedAt: now, createdByTests: true,
+  });
+  return res.insertedId.toString();
+}
+
+export async function getConnectionStatus(fromUserId: string, toUserId: string): Promise<string | null> {
+  const db = await stageDb();
+  const c = await db.collection('connections').findOne({ fromUserId, toUserId });
+  return (c?.status as string) ?? null;
+}
+
+export async function getUser(userId: string): Promise<Record<string, any> | null> {
+  const db = await stageDb();
+  return db.collection('users').findOne({ _id: userId as any });
+}
+
+export async function setUserWhatsApp(userId: string, whatsapp: Record<string, unknown> | null): Promise<void> {
+  const db = await stageDb();
+  await db.collection('users').updateOne(
+    { _id: userId as any },
+    whatsapp ? { $set: { whatsapp } } : { $unset: { whatsapp: '' } }
+  );
+}
+
+export async function countNotifications(userId: string, type: string): Promise<number> {
+  const db = await stageDb();
+  return db.collection('notifications').countDocuments({ userId, type });
 }

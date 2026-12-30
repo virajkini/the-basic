@@ -29,6 +29,8 @@ export const ROUTES: RouteDef[] = [
   // POST /users has NO auth middleware in the server today: expected to be refused, so it is
   // deliberately NOT marked public; the sweep reports it.
   { method: 'GET', path: '/users/phone/:phone' },
+  { method: 'GET', path: '/users/me/whatsapp' },
+  { method: 'PUT', path: '/users/me/whatsapp' },
   { method: 'GET', path: '/users/:userId' },
   { method: 'DELETE', path: '/users/account' },
   // profiles
@@ -64,6 +66,8 @@ export const ROUTES: RouteDef[] = [
   { method: 'GET', path: '/notifications/stream' },
   // reminder link codes (`r` in WhatsApp reminder URLs)
   { method: 'GET', path: '/links/Tabcdefgh1' },
+  // WhatsApp webhook: public on purpose, protected by Meta's signature (whatsapp-webhook.spec.ts)
+  { method: 'POST', path: '/whatsapp/webhook', public: true },
   // kundali
   { method: 'GET', path: '/kundali/:userId', verifiedOnly: true },
   // admin (must never work without a cookie, nor for a non-admin)

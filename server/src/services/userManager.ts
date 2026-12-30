@@ -127,3 +127,43 @@ export async function findUserById(userId: string): Promise<User | null> {
   const user = await collection.findOne({ _id: userId });
   return user;
 }
+
+/**
+ * Turn WhatsApp updates off (optedOut=true) or back on.
+ * @returns true when the setting actually changed (so a repeated STOP doesn't send a second reply)
+ */
+export async function setWhatsAppOptOut(
+  userId: string,
+  optedOut: boolean,
+  source: 'whatsapp' | 'settings'
+): Promise<boolean> {
+  const db = await getDatabase();
+  const collection = db.collection<User>('users');
+  const result = optedOut
+    ? await collection.updateOne(
+        { _id: userId as any, 'whatsapp.optedOut': { $ne: true } },
+        { $set: { 'whatsapp.optedOut': true, 'whatsapp.optedOutAt': new Date(), 'whatsapp.optOutSource': source } }
+      )
+    : await collection.updateOne(
+        { _id: userId as any, 'whatsapp.optedOut': true },
+        { $set: { 'whatsapp.optedOut': false }, $unset: { 'whatsapp.optedOutAt': '', 'whatsapp.optOutSource': '' } }
+      );
+  return result.modifiedCount === 1;
+}
+
+/** Record whether Meta can deliver WhatsApp messages to this user's number. */
+export async function setWhatsAppUnreachable(userId: string, unreachable: boolean): Promise<void> {
+  const db = await getDatabase();
+  const collection = db.collection<User>('users');
+  if (unreachable) {
+    await collection.updateOne(
+      { _id: userId as any },
+      { $set: { 'whatsapp.unreachable': true, 'whatsapp.unreachableAt': new Date() } }
+    );
+  } else {
+    await collection.updateOne(
+      { _id: userId as any, 'whatsapp.unreachable': true },
+      { $set: { 'whatsapp.unreachable': false }, $unset: { 'whatsapp.unreachableAt': '' } }
+    );
+  }
+}
