@@ -30,7 +30,7 @@ const APP_URL = 'https://app.amgeljodi.com';
 export const ERROR_NOT_ON_WHATSAPP = 131026;
 
 export const WA_COPY = {
-  stopped: "Done. You won't get WhatsApp updates from Amgel Jodi anymore. To turn them back on, reply START or use Settings in the app.",
+  stopped: "Done. You won't get WhatsApp updates from Amgel Jodi anymore. To turn them back on, reply START.",
   started: 'WhatsApp updates from Amgel Jodi are back on. Reply STOP anytime to turn them off.',
   confirmAccept: (who: string) => `Accept the interest request from ${who}?`,
   confirmDecline: (who: string) => `Decline the interest request from ${who}? This can't be undone.`,
@@ -138,11 +138,11 @@ async function handleMessage(m: WaMessage): Promise<void> {
   const reply = replyPayload(m);
 
   if (reply === 'stop' || (m.type === 'text' && STOP_WORDS.has(normalize(m.text?.body)))) {
-    if (await setWhatsAppOptOut(user._id, true, 'whatsapp')) await sendText(m.from, WA_COPY.stopped);
+    if (await setWhatsAppOptOut(user._id, true)) await sendText(m.from, WA_COPY.stopped);
     return;
   }
   if (m.type === 'text' && START_WORDS.has(normalize(m.text?.body))) {
-    if (await setWhatsAppOptOut(user._id, false, 'whatsapp')) await sendText(m.from, WA_COPY.started);
+    if (await setWhatsAppOptOut(user._id, false)) await sendText(m.from, WA_COPY.started);
     return;
   }
   if (!reply) return;

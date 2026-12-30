@@ -120,14 +120,6 @@ export async function getUser(userId: string): Promise<Record<string, any> | nul
   return db.collection('users').findOne({ _id: userId as any });
 }
 
-export async function setUserWhatsApp(userId: string, whatsapp: Record<string, unknown> | null): Promise<void> {
-  const db = await stageDb();
-  await db.collection('users').updateOne(
-    { _id: userId as any },
-    whatsapp ? { $set: { whatsapp } } : { $unset: { whatsapp: '' } }
-  );
-}
-
 export async function countNotifications(userId: string, type: string): Promise<number> {
   const db = await stageDb();
   return db.collection('notifications').countDocuments({ userId, type });

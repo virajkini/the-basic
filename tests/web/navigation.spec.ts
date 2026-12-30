@@ -190,14 +190,13 @@ test.describe('Header menu', () => {
 
     // In-app items.
     const inApp: Array<[string, RegExp]> = mobile
-      ? [['Edit Profile', /\/profile$/], ['Create Bio-Data', /\/profile-pdf$/], ['Settings', /\/settings$/]]
-      : [['Edit Profile', /\/profile$/], ['Bio-Data', /\/profile-pdf$/], ['Connections', /\/connections$/], ['Settings', /\/settings$/]]; // Discover: see the tabs test
+      ? [['Edit Profile', /\/profile$/], ['Create Bio-Data', /\/profile-pdf$/]]
+      : [['Edit Profile', /\/profile$/], ['Bio-Data', /\/profile-pdf$/], ['Connections', /\/connections$/]]; // Discover: see the tabs test
     for (const [label, url] of inApp) {
-      const inMenu = mobile || label === 'Settings'; // desktop: Settings is in the "More options" menu
-      if (inMenu) await openMenu();
+      if (mobile) await openMenu();
       await page.locator('header').getByRole('link', { name: label, exact: true }).first().click();
       await expect(page, label).toHaveURL(url);
-      if (inMenu) await expect(page.getByRole('button', { name: 'Logout' }), 'menu closes after navigating').toBeHidden();
+      if (mobile) await expect(page.getByRole('button', { name: 'Logout' }), 'menu closes after navigating').toBeHidden();
       await page.goBack();
       await expect(page, `back from ${label}`).toHaveURL(/\/dashboard$/);
     }

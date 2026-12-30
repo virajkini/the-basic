@@ -29,8 +29,6 @@ export const ROUTES: RouteDef[] = [
   // POST /users has NO auth middleware in the server today: expected to be refused, so it is
   // deliberately NOT marked public; the sweep reports it.
   { method: 'GET', path: '/users/phone/:phone' },
-  { method: 'GET', path: '/users/me/whatsapp' },
-  { method: 'PUT', path: '/users/me/whatsapp' },
   { method: 'GET', path: '/users/:userId' },
   { method: 'DELETE', path: '/users/account' },
   // profiles
