@@ -17,7 +17,7 @@ interface Connection {
   _id: string
   fromUserId: string
   toUserId: string
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED'
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED'
   createdAt: string
   updatedAt: string
   profile?: {

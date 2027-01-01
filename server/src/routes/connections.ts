@@ -211,7 +211,7 @@ router.patch('/:id',
  * GET /api/connections
  * Get connections for the authenticated user
  * Query params:
- *   - status: 'PENDING' | 'ACCEPTED' | 'REJECTED' (optional)
+ *   - status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' (optional)
  *   - type: 'sent' | 'received' (optional)
  *   - limit: number (default 50)
  *   - skip: number (default 0)

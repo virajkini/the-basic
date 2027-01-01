@@ -24,6 +24,8 @@ import {
 } from '../services/fileManager.js';
 import { parseCreateProfileBody, parseProfileUpdateBody } from '../validation/profilePayload.js';
 import { isVerificationStatus, resolveVerificationStatus, verificationFields } from '../models/profile.js';
+import { getJobState, setJobPaused } from '../services/jobControlManager.js';
+import { REQUEST_REMINDERS_JOB } from '../models/jobControl.js';
 
 function adminAudit(actorId: string | undefined, action: string, targetUserId?: string, extra?: Record<string, unknown>) {
   console.log(
@@ -727,5 +729,45 @@ router.post('/notifications/broadcast',
   }
 );
 
-export default router;
+/**
+ * GET /api/admin/jobs/request-reminders
+ * Whether the nightly WhatsApp reminder job is on (admin only).
+ */
+router.get('/jobs/request-reminders',
+  authenticateToken,
+  requireAdmin,
+  async (_req, res) => {
+    try {
+      res.status(200).json(await getJobState(REQUEST_REMINDERS_JOB));
+    } catch (error) {
+      console.error('Error reading job state:', error);
+      res.status(500).json({ error: 'Failed to read job state' });
+    }
+  }
+);
 
+/**
+ * PATCH /api/admin/jobs/request-reminders
+ * Body: { paused: boolean }. Switch the reminder job off (paused) or on (admin only).
+ * A paused job sends nothing, expires nothing and sends no report.
+ */
+router.patch('/jobs/request-reminders',
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const { paused } = req.body ?? {};
+      if (typeof paused !== 'boolean') {
+        return res.status(400).json({ error: 'paused must be true or false' });
+      }
+      const state = await setJobPaused(REQUEST_REMINDERS_JOB, paused, 'admin_panel');
+      adminAudit(req.user!.userId, paused ? 'pause_job' : 'resume_job', undefined, { job: REQUEST_REMINDERS_JOB });
+      res.status(200).json(state);
+    } catch (error) {
+      console.error('Error updating job state:', error);
+      res.status(500).json({ error: 'Failed to update job state' });
+    }
+  }
+);
+
+export default router;
