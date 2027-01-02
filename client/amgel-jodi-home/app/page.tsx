@@ -59,7 +59,7 @@ const openLoginSheet = () => {
 
 /** Public stats (static HTML for crawlers and first paint—must match footer copy). */
 const TRUST_STATS = {
-  happyFamilies: '500+',
+  happyFamilies: '1000+',
   freeHeadline: 'Free',
   freeSubtext: 'Entire platform',
   verifiedPercent: '100%',
@@ -148,7 +148,7 @@ export default function Home() {
   const phrases = [
     "Find Your Perfect Match",
     "Completely Free",
-    "Your Story Begins Here",
+    "New Profiles Added Daily",
     "Konkani Hearts Unite",
   ]
 
@@ -797,7 +797,7 @@ export default function Home() {
               </div>
               <p className="text-myColor-400 max-w-md leading-relaxed">
                 The dedicated GSB Konkani matrimony platform trusted by families across Mumbai,
-                Mangalore, and Udupi: 500+ happy families since 2023 and 100% manually verified profiles—same numbers you see at the top of our homepage.
+                Mangalore, and Udupi: 1000+ happy families since 2023 and 100% manually verified profiles—same numbers you see at the top of our homepage.
               </p>
               <div className="mt-6">
                 <GooglePlayBadge compact />
